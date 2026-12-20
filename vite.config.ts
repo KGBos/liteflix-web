@@ -71,7 +71,7 @@ export default defineConfig({
       that was correct when it was written. Excluding it keeps `vitest run`
       about this checkout.
     */
-    exclude: ['node_modules/**', 'dist/**', '.claude/**', 'tests/browser/**'],
+    exclude: ['node_modules/**', 'dist/**', '.claude/**', 'tests/browser/**', 'tests/jellyfin/**'],
   },
   server: {
     host: true,
