@@ -2,9 +2,9 @@
 #
 # Update Liteflix in place. Run as root inside the container:
 #
-#   /opt/liteflix/scripts/update.sh              latest release (default)
+#   /opt/liteflix/scripts/update.sh              latest compatible release (default)
 #   /opt/liteflix/scripts/update.sh --edge       current main, unreleased
-#   /opt/liteflix/scripts/update.sh --ref v1.0.0 a specific tag or branch
+#   /opt/liteflix/scripts/update.sh --ref REF    a compatible tag or branch
 #   /opt/liteflix/scripts/update.sh --force      rebuild even if nothing changed
 #   /opt/liteflix/scripts/update.sh --build      build here instead of downloading
 #   /opt/liteflix/scripts/update.sh --service    reinstall the systemd unit only
@@ -134,17 +134,30 @@ printf '%s\n' "${BOLD}Updating $APP_DIR${RESET} ${DIM}(currently $was)${RESET}"
 # commit, and --prune-tags so a deleted release does not linger forever.
 git fetch --quiet --tags --force --prune --prune-tags origin
 
+# Both scripts run standalone. Check the candidate tree, never the running copy.
+compatible_release() {
+  git cat-file -e "$1:liteflix.service" 2>/dev/null &&
+    git grep -q -E "['\"]/jf(/|['\"])" "$1" -- server/index.mjs
+}
+
 if [[ -z "$REF" ]]; then
-  # Highest version tag, not the most recently created one: a patch cut for an
-  # older line after a newer release must not drag the server backwards.
-  REF=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
-  [[ -n "$REF" ]] || die "No release tags found. Use --edge to follow main."
+  while IFS= read -r tag; do
+    [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+    if compatible_release "refs/tags/$tag"; then
+      REF=$tag
+      break
+    fi
+  done < <(git tag --list 'v*' --sort=-v:refname)
+  [[ -n "$REF" ]] || die "No compatible Liteflix release. Use --edge to follow main explicitly."
+  refspec="refs/tags/$REF"
+else
+  refspec=$REF
 fi
 
-git rev-parse --verify --quiet "${REF}^{commit}" >/dev/null \
-  || die "No such tag or branch: $REF"
-
-target=$(git rev-parse --short "${REF}^{commit}")
+commit=$(git rev-parse --verify --quiet --end-of-options "${refspec}^{commit}") ||
+  die "No such tag or branch: $REF"
+compatible_release "$commit" || die "$REF lacks liteflix.service or the /jf proxy. Use --edge to follow main explicitly."
+target=$(git rev-parse --short "$commit")
 
 healthy() {
   local port

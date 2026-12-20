@@ -98,21 +98,23 @@ address — across rebuilds.
 
 #### Proxmox: one command
 
-On the **Proxmox host**:
+Run this on the **Proxmox host** with Git installed. The installer checks
+the repository in a temporary directory before creating the container. It
+installs the exact commit it checked.
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/KGBos/liteflix-web/main/scripts/proxmox-install.sh)"
 ```
 
-It prompts for everything — container ID, resources, storage, network, and your
-Jellyfin address — with a default for each. It creates an unprivileged Debian
-container, installs Node, builds Liteflix, and starts it under systemd.
-
-Non-interactive:
+Leave Version blank for the newest compatible stable tag. Legacy releases
+such as `v1.19.4` ship `apollo.service` and cannot run this installation.
+If no compatible tag exists, the installer stops. To opt into unreleased
+code, enter `main` at the prompt or set `REF=main` for an unattended install.
+Allow enough memory for a local build.
 
 ```bash
-CTID=120 JELLYFIN_URL=https://jellyfin.example.com \
-  bash -c "$(curl -fsSL .../scripts/proxmox-install.sh)" -- --yes
+CTID=120 RAM=2048 REF=main JELLYFIN_URL=https://jellyfin.example.com \
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/KGBos/liteflix-web/main/scripts/proxmox-install.sh)" -- --yes
 ```
 
 Manual steps, if you'd rather do it yourself:
@@ -131,26 +133,22 @@ cp liteflix.service /etc/systemd/system/
 systemctl enable --now liteflix
 ```
 
-Updating afterwards is one command, run as root:
+Run the updater as root inside the container. Both scripts choose the
+highest stable `vMAJOR.MINOR.PATCH` tag with `liteflix.service` and a
+`/jf` route in `server/index.mjs`. Explicit versions must pass those same
+checks. With no compatible release the updater stops before checkout.
+Use `--edge` on each update if you want the current development branch.
 
 ```bash
-/opt/liteflix/scripts/update.sh
-```
-
-It moves to the **latest release tag**, not to the tip of `main`. A server people
-actually watch things on should not follow every commit — that includes work in
-progress, and anything pushed between a bug being introduced and being noticed.
-
-```bash
-/opt/liteflix/scripts/update.sh              # latest release
+/opt/liteflix/scripts/update.sh              # latest compatible release
 /opt/liteflix/scripts/update.sh --edge       # current main, unreleased
-/opt/liteflix/scripts/update.sh --ref v1.0.0 # pin to a version, or roll back
-/opt/liteflix/scripts/update.sh --force      # rebuild even if nothing changed
+/opt/liteflix/scripts/update.sh --ref "$TAG" # set TAG to a compatible version first
+/opt/liteflix/scripts/update.sh --force      # rebuild the selected release
 ```
 
-Running it when the server is already on the target version does nothing, rather
-than rebuilding and bouncing the service under whoever is watching. `.env` and
-`liteflix.runtime.json` are untracked, so they survive every path through this.
+An older installed updater runs its own selection logic until it is updated.
+Use `--edge` for that first update if the available tags are legacy releases.
+The updater keeps `.env` and `liteflix.runtime.json`.
 
 ### Secure contexts
 

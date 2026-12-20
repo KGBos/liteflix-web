@@ -10,7 +10,7 @@
 # it under systemd. Every prompt has a default; press Enter to accept it.
 #
 # Non-interactive: set the same names as environment variables and pass --yes.
-#   CTID=120 JELLYFIN_URL=https://jellyfin.example.com ./proxmox-install.sh --yes
+#   CTID=120 RAM=2048 REF=main JELLYFIN_URL=https://jellyfin.example.com ./proxmox-install.sh --yes
 #
 set -euo pipefail
 
@@ -84,7 +84,7 @@ step "Container"
 ask CTID       "Container ID"        "$next_ctid"
 ask CT_HOSTNAME "Hostname"           "liteflix"
 ask CORES      "CPU cores"           "1"
-ask RAM        "Memory (MB)"         "512"
+ask RAM        "Memory (MB, allow 2048 for local builds)" "512"
 ask DISK       "Disk (GB)"           "4"
 
 # Only offer storages that can actually hold a container rootfs.
@@ -109,9 +109,9 @@ printf '%s\n' "${DIM}  Optional. Leave blank to set it later in Dashboard → Co
 ask JELLYSEERR_URL "Jellyseerr address (optional)"    ""
 ask PORT           "Port Liteflix listens on"           "4173"
 ask REPO           "Repository"                       "https://github.com/KGBos/liteflix-web.git"
-printf '%s\n' "${DIM}  Blank installs the latest release, which is what update.sh follows.${RESET}"
+printf '%s\n' "${DIM}  Blank installs the latest compatible release, which is what update.sh follows.${RESET}"
 printf '%s\n' "${DIM}  Name a tag to pin one, or 'main' to run unreleased code.${RESET}"
-ask REF            "Version (blank = latest release)"  ""
+ask REF            "Version (blank = latest compatible release)"  ""
 ask_yes_no START_ON_BOOT "Start on boot? (yes/no)"    "yes"
 
 # --------------------------------------------------------------- validation
@@ -146,6 +146,42 @@ else
   fi
 fi
 
+# Inspect tags without checking out or running repository code on the host.
+command -v git >/dev/null || die "Install Git on the Proxmox host to check Liteflix releases."
+probe=$(mktemp -d)
+trap 'rm -rf "$probe"' EXIT
+git clone --bare --quiet -- "$REPO" "$probe"
+pushd "$probe" >/dev/null
+# Both scripts run standalone. Check the candidate tree, never the running copy.
+compatible_release() {
+  git cat-file -e "$1:liteflix.service" 2>/dev/null &&
+    git grep -q -E "['\"]/jf(/|['\"])" "$1" -- server/index.mjs
+}
+
+if [[ -z "$REF" ]]; then
+  while IFS= read -r tag; do
+    [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+    if compatible_release "refs/tags/$tag"; then
+      REF=$tag
+      break
+    fi
+  done < <(git tag --list 'v*' --sort=-v:refname)
+  [[ -n "$REF" ]] || die "No compatible Liteflix release. Set REF=main to install the development branch explicitly."
+  refspec="refs/tags/$REF"
+else
+  refspec=$REF
+  if git show-ref --verify --quiet "refs/heads/$REF"; then
+    refspec="refs/heads/$REF"
+  fi
+fi
+
+TARGET=$(git rev-parse --verify --quiet --end-of-options "${refspec}^{commit}") ||
+  die "No such tag or branch: $REF"
+compatible_release "$TARGET" || die "$REF lacks liteflix.service or the /jf proxy. Set REF=main to install the development branch explicitly."
+popd >/dev/null
+rm -rf "$probe"
+trap - EXIT
+
 # ------------------------------------------------------------------ confirm
 
 step "Summary"
@@ -156,7 +192,7 @@ cat <<SUMMARY
   Jellyfin     ${JELLYFIN_URL}
   Jellyseerr   ${JELLYSEERR_URL:-(configure later in the dashboard)}
   Listens on   :${PORT}
-  Source       ${REPO} (${REF:-latest release})
+  Source       ${REPO} (${REF})
 SUMMARY
 
 if (( ! ASSUME_YES )); then
@@ -225,22 +261,9 @@ ok "node $(run 'node -v' | tr -d '\r')"
 
 step "Installing Liteflix"
 run "adduser --system --group --home /opt/liteflix liteflix >/dev/null 2>&1 || true"
-# Clone whole, then resolve — `--branch` cannot take "whatever the newest
-# release is", and landing on main would leave the box ahead of every release
-# so the first update.sh run would move it *backwards*.
-pct exec "$CTID" -- git clone -q -- "$REPO" /opt/liteflix
-if [[ -z "${REF:-}" ]]; then
-  REF=$(run "cd /opt/liteflix && git tag --list 'v*' --sort=-v:refname | head -n 1" | tr -d '\r')
-  [[ -n "$REF" ]] || die "No release tags found in ${REPO}. Re-run and name a branch."
-fi
-# A fresh clone only creates a local branch for the default one, so a branch
-# name that is not it resolves solely as origin/<name>. Try both, and check out
-# the commit rather than the name so either spelling lands the same way.
-resolve_ref() {
-  pct exec "$CTID" -- git -C /opt/liteflix rev-parse --verify --quiet --end-of-options "$1^{commit}"
-}
-TARGET=$(resolve_ref "$REF" || resolve_ref "origin/$REF") || die "No such tag or branch in ${REPO}: ${REF}"
-pct exec "$CTID" -- git -C /opt/liteflix -c advice.detachedHead=false checkout --quiet --detach "${TARGET%$'\r'}"
+# Install exactly the commit inspected before creating the container.
+pct exec "$CTID" -- git clone -q --no-checkout -- "$REPO" /opt/liteflix
+pct exec "$CTID" -- git -C /opt/liteflix -c advice.detachedHead=false checkout --quiet --detach "$TARGET"
 ok "on ${REF}"
 
 # The systemd service reads this address on startup. Keep input out of shell code.
