@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Serves the built LiteFlix/Apollo app, proxies /jf/* to the internal Jellyfin
- * server, and forwards /jellyseerr to the configured Seerr instance.
+ * server with login rate limiting and hardening headers, and forwards
+ * /jellyseerr to the configured Seerr instance.
  */
 import http from 'node:http'
 import https from 'node:https'
@@ -14,10 +15,38 @@ const PORT = Number(process.env.PORT ?? 4173)
 const DIST = process.env.APOLLO_DIST ?? path.resolve(process.cwd(), 'dist')
 const JELLYFIN_TARGET = (process.env.JELLYFIN_TARGET ?? 'http://DUMB:8096').replace(/\/+$/, '')
 
+// Sliding-window per-IP rate limit for login attempts.
+const LOGIN_LIMIT_MAX = 10
+const LOGIN_LIMIT_WINDOW_MS = 5 * 60 * 1000
+const loginAttempts = new Map()
+
 function setStealthHeaders(res) {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
   res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
   res.setHeader('Referrer-Policy', 'no-referrer')
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+}
+
+function getClientIp(req) {
+  const xff = req.headers['x-forwarded-for']
+  if (typeof xff === 'string' && xff.trim()) {
+    return xff.split(',')[0].trim()
+  }
+  return req.socket?.remoteAddress ?? 'unknown'
+}
+
+function allowLoginAttempt(ip) {
+  const now = Date.now()
+  const cutoff = now - LOGIN_LIMIT_WINDOW_MS
+  const list = (loginAttempts.get(ip) ?? []).filter((ts) => ts > cutoff)
+  if (list.length >= LOGIN_LIMIT_MAX) {
+    loginAttempts.set(ip, list)
+    return false
+  }
+  list.push(now)
+  loginAttempts.set(ip, list)
+  return true
 }
 
 function proxyJellyfin(req, res) {
@@ -26,12 +55,35 @@ function proxyJellyfin(req, res) {
     return false
   }
   const stripped = url.replace(/^\/jf/, '') || '/'
+  const pathname = stripped.split('?')[0].toLowerCase()
+
+  // Block public user enumeration endpoint.
+  if (pathname === '/users/public' || pathname.startsWith('/users/public/')) {
+    res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    res.end(JSON.stringify({ message: 'Not found' }))
+    return true
+  }
+
+  // Rate-limit authentication attempts per client IP.
+  if (req.method === 'POST' && pathname === '/users/authenticatebyname') {
+    const ip = getClientIp(req)
+    if (!allowLoginAttempt(ip)) {
+      res.writeHead(429, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+        'Retry-After': '300',
+      })
+      res.end(JSON.stringify({ message: 'Too many attempts. Please wait and try again.' }))
+      return true
+    }
+  }
+
   const target = new URL(stripped, JELLYFIN_TARGET)
   const lib = target.protocol === 'https:' ? https : http
 
   const headers = { ...req.headers }
   headers.host = target.host
-  delete headers['accept-encoding'] // keep streaming/rewrites simple and reliable
+  delete headers['accept-encoding']
 
   const upstream = lib.request(
     {
@@ -46,6 +98,7 @@ function proxyJellyfin(req, res) {
       const outHeaders = { ...upRes.headers }
       delete outHeaders.server
       outHeaders['x-robots-tag'] = 'noindex, nofollow, noarchive'
+      outHeaders['x-frame-options'] = 'DENY'
       outHeaders['referrer-policy'] = 'no-referrer'
       res.writeHead(upRes.statusCode ?? 502, outHeaders)
       upRes.pipe(res)
