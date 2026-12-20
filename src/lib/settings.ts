@@ -95,7 +95,7 @@ export const BITRATE_OPTIONS = [
   { label: '480p — 1.5 Mbps', value: 1_500_000 },
 ] as const
 
-const KEY = 'apollo.settings'
+const KEY = 'liteflix.settings'
 
 function read(): Settings {
   try {
@@ -157,7 +157,7 @@ export function currentSettings(): Settings {
   settings live in. A second key about the same settings belongs beside the
   first rather than in the module that happens to consult it.
 */
-const SYNCED_SNAPSHOT_KEY = 'apollo.settings.synced'
+const SYNCED_SNAPSHOT_KEY = 'liteflix.settings.synced'
 
 export function readLastSynced(): Settings | null {
   try {
@@ -196,7 +196,7 @@ export function writeLastSynced(settings: Settings) {
  * undoing the reset.
  *
  * Nor does it need clearing for the next account's sake. `auth.tsx` calls
- * `purgeDeviceState()` before this, and that takes every `apollo.*` key with
+ * `purgeDeviceState()` before this, and that takes every `liteflix.*` key with
  * it — this one among them.
  */
 export function resetSettings() {

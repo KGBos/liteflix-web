@@ -19,7 +19,7 @@ export class ErrorBoundary extends Component<
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     // Keep the stack somewhere reachable — the overlay only shows the message.
-    console.error('[apollo] render failed', error, info.componentStack)
+    console.error('[liteflix] render failed', error, info.componentStack)
   }
 
   componentDidUpdate(previous: { children: ReactNode; resetKey?: string }) {

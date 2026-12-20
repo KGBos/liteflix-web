@@ -6,13 +6,13 @@ import { authHeader, CLIENT_VERSION } from '../api'
  * Regression: the version was typed out by hand and stayed at 1.0.0 from the
  * 1.0.0 release through 1.4.0. Jellyfin stores it against the session, so the
  * admin dashboard's Active Sessions and the Devices list attributed every
- * Apollo session — for four releases — to a client that no longer existed.
+ * LiteFlix session — for four releases — to a client that no longer existed.
  *
  * Nothing self-corrects a literal, so the check has to live somewhere a
  * release runs. These assertions are the contract: one source of truth, and
  * neither of the two ways it has failed before.
  */
-describe('the version Apollo reports', () => {
+describe('the version LiteFlix reports', () => {
   it('is package.json’s, so cutting a release is the only edit', () => {
     expect(CLIENT_VERSION).toBe(packageVersion)
   })

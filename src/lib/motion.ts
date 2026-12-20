@@ -1,7 +1,7 @@
 /**
  * Whether to animate, and who decides.
  *
- * Apollo has had a "Reduce motion" switch since the recap screens were built,
+ * LiteFlix has had a "Reduce motion" switch since the recap screens were built,
  * and it worked — but it was the only thing consulted. Someone who had turned
  * reduced motion on for their whole system still got the full recap sequence
  * unless they came here and found this switch too, which is the one place a

@@ -58,8 +58,8 @@ export const LOCAL_KEYS = [
 export type SyncedKey = (typeof SYNCED_KEYS)[number]
 
 /** The name this client's preferences are filed under on the server. */
-export const SYNC_CLIENT = 'apollo'
-export const SYNC_PREFERENCES_ID = 'apollo'
+export const SYNC_CLIENT = 'liteflix'
+export const SYNC_PREFERENCES_ID = 'liteflix'
 
 /**
  * One key rather than twelve: these are written and read as a set.
@@ -73,7 +73,7 @@ export const SYNC_PREFERENCES_ID = 'apollo'
  * Every write is a read-modify-write for the same reason: the other clients'
  * keys have to survive ours.
  */
-export const SETTINGS_BAG_KEY = 'apollo.settings'
+export const SETTINGS_BAG_KEY = 'liteflix.settings'
 
 /** The travelling half of the settings, as the server will hold it. */
 export function encodeSettings(settings: Settings): Record<string, string> {

@@ -23,7 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 # Runtime + local configuration: these hold real server addresses.
-apollo.runtime.json
+liteflix.runtime.json
 .env
 .env.local
 .env.*.local

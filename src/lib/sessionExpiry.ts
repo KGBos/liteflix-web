@@ -1,7 +1,7 @@
 /**
  * The moment a stored token stops being accepted.
  *
- * Apollo keeps a session in localStorage and trusts it until a request says
+ * LiteFlix keeps a session in localStorage and trusts it until a request says
  * otherwise. Nothing used to listen for that refusal, and the result was the
  * worst version of a failure: every row on Home rendered `GET /Items failed
  * (401)` beside a Retry button that could never succeed, with nothing on
@@ -9,7 +9,7 @@
  * queries, twenty-two 401s, and no way out but knowing to walk to Settings.
  *
  * A token dies for ordinary reasons, not exotic ones — an admin revoking the
- * device (which Apollo's own dashboard can do), a password change, some server
+ * device (which LiteFlix's own dashboard can do), a password change, some server
  * upgrades. So this is a condition to handle, not an edge case to tolerate.
  *
  * ── Why a latch ───────────────────────────────────────────────────────────

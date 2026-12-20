@@ -56,7 +56,7 @@ function languageOptions(cultures: { DisplayName?: string | null; ThreeLetterISO
 
 export function Settings() {
   // The server's own language list, so a preference is named the way a media
-  // stream is. Cached forever — it does not change while Apollo is open.
+  // stream is. Cached forever — it does not change while LiteFlix is open.
   const cultures = useCultures()
   useDocumentTitle(pageTitle('Settings'))
   const { session, signOut, switchUser } = useAuth()
@@ -364,7 +364,7 @@ export function Settings() {
           this page" reads as device-local, and it is not: the settings that
           travel with the account are pushed to the server a second and a half
           later, so this lands on the TV and the phone as well. Nothing else
-          in Apollo changes another device's state from a single unguarded
+          in LiteFlix changes another device's state from a single unguarded
           click.
 
           One ternary, the way the three other danger confirms in the app are

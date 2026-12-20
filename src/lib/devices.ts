@@ -127,7 +127,7 @@ export function describeActivity(lastActive: number | null, now: number): string
   const minutes = Math.floor((now - lastActive) / 60_000)
   // A server whose clock runs ahead of the browser's stamps a session in the
   // future. A negative age falls into this first bucket, which is why nothing
-  // here ever says "in 2 hours" — a phrase that reads as a bug in Apollo
+  // here ever says "in 2 hours" — a phrase that reads as a bug in LiteFlix
   // rather than as two clocks disagreeing.
   if (minutes < 2) return 'Active now'
   if (minutes < 60) return `${plural(minutes, 'minute')} ago`
@@ -200,7 +200,7 @@ function byRecencyWithCurrentFirst(a: DeviceRow, b: DeviceRow): number {
  * One row per device, however many times the server listed it.
  *
  * `/Devices` answers with a row per device *per account*: the browser this was
- * written in came back as `nobody` on Apollo 1.15.0 and as `David` on 1.0.0,
+ * written in came back as `nobody` on LiteFlix 1.15.0 and as `David` on 1.0.0,
  * both carrying the one device id. Three things went wrong at once — React was
  * handed the same key twice, the list drew THIS DEVICE twice, and the totals
  * at the top counted one device as two, which is the number the sweep offers
@@ -395,7 +395,7 @@ export function revokePlan(
         currentId: row.id,
         prompt:
           `Sign out ${describeRow(row)}?\n\n` +
-          'This is the browser you are using right now. Apollo will drop back to ' +
+          'This is the browser you are using right now. LiteFlix will drop back to ' +
           'the sign-in screen and you will need your password to get in again.',
       }
     }

@@ -105,7 +105,7 @@ describe('pickSubtitleTrack', () => {
     expect(pick(subs, 'eng')).toBe(1)
   })
 
-  it('ignores a track Apollo cannot draw', () => {
+  it('ignores a track LiteFlix cannot draw', () => {
     // VOBSUB with no url and no pgsUrl still needs the server to burn it in,
     // which is not something to do to somebody unasked.
     const subs = [track({ index: 1, language: 'eng', url: undefined }), track({ index: 2, language: 'eng' })]

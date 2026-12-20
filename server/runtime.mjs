@@ -15,7 +15,7 @@ import https from 'node:https'
 // Overridable so a container can keep it on a mounted volume rather than
 // inside the image.
 const CONFIG_PATH =
-  process.env.APOLLO_CONFIG ?? path.resolve(process.cwd(), 'apollo.runtime.json')
+  process.env.LITEFLIX_CONFIG ?? path.resolve(process.cwd(), 'liteflix.runtime.json')
 
 const DEFAULTS = {
   jellyseerrTarget: process.env.VITE_JELLYSEERR_TARGET ?? '',
@@ -109,7 +109,7 @@ export async function isJellyfinAdmin({ server, token }) {
 
 /** Handles GET/PUT of the runtime config. Returns true if it took the request. */
 export async function handleConfigRequest(req, res) {
-  if (!req.url?.startsWith('/__apollo/config')) return false
+  if (!req.url?.startsWith('/__liteflix/config')) return false
 
   if (req.method === 'GET') {
     const config = await readConfig()

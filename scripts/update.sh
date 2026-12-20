@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# Update Apollo in place. Run as root inside the container:
+# Update LiteFlix in place. Run as root inside the container:
 #
-#   /opt/apollo/scripts/update.sh              latest release (default)
-#   /opt/apollo/scripts/update.sh --edge       current main, unreleased
-#   /opt/apollo/scripts/update.sh --ref v1.0.0 a specific tag or branch
-#   /opt/apollo/scripts/update.sh --force      rebuild even if nothing changed
-#   /opt/apollo/scripts/update.sh --build      build here instead of downloading
-#   /opt/apollo/scripts/update.sh --service    reinstall the systemd unit only
+#   /opt/liteflix/scripts/update.sh              latest release (default)
+#   /opt/liteflix/scripts/update.sh --edge       current main, unreleased
+#   /opt/liteflix/scripts/update.sh --ref v1.0.0 a specific tag or branch
+#   /opt/liteflix/scripts/update.sh --force      rebuild even if nothing changed
+#   /opt/liteflix/scripts/update.sh --build      build here instead of downloading
+#   /opt/liteflix/scripts/update.sh --service    reinstall the systemd unit only
 #
 # Releases by default, deliberately. A server people actually watch things on
 # should not be following every commit on main: that includes work in progress
@@ -29,19 +29,19 @@ set -euo pipefail
 # So: run from a private copy. The copy is the version that started, all the
 # way through; the new one takes effect next time, which is the only ordering
 # that can be reasoned about.
-if [[ "${APOLLO_PINNED:-}" != 1 ]]; then
-  _self=$(mktemp -t apollo-update.XXXXXX)
+if [[ "${LITEFLIX_PINNED:-}" != 1 ]]; then
+  _self=$(mktemp -t liteflix-update.XXXXXX)
   cat "$0" > "$_self"
   chmod +x "$_self"
   # The copy removes itself; trapping here would fire before exec hands over.
-  APOLLO_PINNED=1 APOLLO_SELF="$_self" exec "$_self" "$@"
+  LITEFLIX_PINNED=1 LITEFLIX_SELF="$_self" exec "$_self" "$@"
 fi
-[[ -n "${APOLLO_SELF:-}" ]] && trap 'rm -f "$APOLLO_SELF"' EXIT
+[[ -n "${LITEFLIX_SELF:-}" ]] && trap 'rm -f "$LITEFLIX_SELF"' EXIT
 
-APP_DIR="${APP_DIR:-/opt/apollo}"
-SERVICE="${SERVICE:-apollo}"
-OWNER="${OWNER:-apollo}"
-REF="${APOLLO_REF:-}"
+APP_DIR="${APP_DIR:-/opt/liteflix}"
+SERVICE="${SERVICE:-liteflix}"
+OWNER="${OWNER:-liteflix}"
+REF="${LITEFLIX_REF:-}"
 FORCE=0
 BUILD=0
 SERVICE_ONLY=0
@@ -88,13 +88,13 @@ cd "$APP_DIR"
 # there chosen per machine, and an update must not reset it.
 sync_unit() {
   UNIT=/etc/systemd/system/${SERVICE}.service
-  if [[ -f "$UNIT" && -f "$APP_DIR/apollo.service" ]]; then
+  if [[ -f "$UNIT" && -f "$APP_DIR/liteflix.service" ]]; then
     installed_port=$(sed -n 's/^Environment=PORT=\(.*\)$/\1/p' "$UNIT" | head -n 1)
     rendered=$(mktemp)
     if [[ -n "$installed_port" ]]; then
-      sed "s/^Environment=PORT=.*/Environment=PORT=${installed_port}/" "$APP_DIR/apollo.service" > "$rendered"
+      sed "s/^Environment=PORT=.*/Environment=PORT=${installed_port}/" "$APP_DIR/liteflix.service" > "$rendered"
     else
-      cp "$APP_DIR/apollo.service" "$rendered"
+      cp "$APP_DIR/liteflix.service" "$rendered"
     fi
     if ! cmp -s "$rendered" "$UNIT"; then
       cp "$rendered" "$UNIT"
@@ -116,11 +116,11 @@ fi
 # Taken from the remote rather than hard-coded, so a fork updates from itself.
 REPO=$(git config --get remote.origin.url 2>/dev/null \
   | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
-REPO="${APOLLO_REPO:-${REPO:-DPilat-Dev/Apollo}}"
+REPO="${LITEFLIX_REPO:-${REPO:-DPilat-Dev/LiteFlix}}"
 
 # How long to wait for a release artifact that has not appeared yet, in
 # seconds. Zero restores the old behaviour of believing the first 404.
-ARTIFACT_WAIT="${APOLLO_ARTIFACT_WAIT:-180}"
+ARTIFACT_WAIT="${LITEFLIX_ARTIFACT_WAIT:-180}"
 
 # The checkout is owned by the service account, so git refuses to touch it as
 # root until told this is deliberate.
@@ -158,7 +158,7 @@ if [[ "$before" == "$target" ]]; then
   # this said there was nothing to do while serving the previous release. The
   # stamp is written only after a build or download has actually landed, so an
   # install that predates it rebuilds once and is correct from then on.
-  if [[ $FORCE -eq 0 && "$(cat "$APP_DIR/dist/.apollo-build" 2>/dev/null)" == "$target" ]]; then
+  if [[ $FORCE -eq 0 && "$(cat "$APP_DIR/dist/.liteflix-build" 2>/dev/null)" == "$target" ]]; then
     printf '%s\n' "  ${DIM}nothing to do — --force to rebuild anyway${RESET}"
     exit 0
   fi
@@ -187,13 +187,13 @@ fetch_prebuilt() {
   # no release to carry one.
   [[ "$tag" == v* ]] || return 1
 
-  asset="apollo-dist-${tag}.tar.gz"
+  asset="liteflix-dist-${tag}.tar.gz"
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' RETURN
 
   # Overridable so this path can be exercised against a local server, and so a
   # deployment behind a mirror is not forced to build instead.
-  local base="${APOLLO_RELEASE_BASE:-https://github.com/${REPO}/releases/download}/${tag}"
+  local base="${LITEFLIX_RELEASE_BASE:-https://github.com/${REPO}/releases/download}/${tag}"
 
   # A release is published before its artifact is attached: the workflow that
   # builds it only starts when the release appears, and takes about half a
@@ -273,12 +273,12 @@ fi
 # decides whether there is anything to do. Anything that fails above exits
 # before this line, which is the point — an unstamped dist is a dist nobody
 # has promised anything about.
-printf '%s\n' "$after" > "$APP_DIR/dist/.apollo-build"
+printf '%s\n' "$after" > "$APP_DIR/dist/.liteflix-build"
 
 sync_unit
 
 # Local configuration must survive an update.
-for f in .env apollo.runtime.json; do
+for f in .env liteflix.runtime.json; do
   [[ -e "$f" ]] && printf '%s\n' "  ${DIM}kept $f${RESET}"
 done
 

@@ -64,7 +64,7 @@ describe('defaultServer', () => {
 
   /*
     An install with no VITE_JELLYFIN_SERVER set gets an empty string from
-    /__apollo/config, and that must stay empty rather than becoming something
+    /__liteflix/config, and that must stay empty rather than becoming something
     the sign-in screen tries to connect to. The screen only auto-connects to a
     non-empty answer, so this is the guard that keeps a deployment that has not
     configured an address from reaching for one.

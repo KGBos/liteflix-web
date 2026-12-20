@@ -26,7 +26,7 @@ const KINDS: Record<string, IdentifyKind> = {
  * Which endpoint an item is identified against, or null for the types that
  * have none.
  *
- * Episode and Season are the interesting nulls. It is not that Apollo has not
+ * Episode and Season are the interesting nulls. It is not that LiteFlix has not
  * got round to them — the server has no endpoint to post to, and Jellyfin's
  * own MetadataService says why in a comment: "Episode and Season do not
  * support Identify, so the search results are the Series'". An episode with

@@ -163,7 +163,7 @@ export function useAssSubtitles({
       // Warned about, never surfaced. The viewer has subtitles either way, and
       // an error toast over a film that is playing correctly is worse than the
       // slightly plainer subtitles they are already reading.
-      console.warn('[apollo] falling back to the converted subtitle track', err)
+      console.warn('[liteflix] falling back to the converted subtitle track', err)
       canvas?.remove()
     })
 

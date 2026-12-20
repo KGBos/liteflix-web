@@ -87,9 +87,9 @@ describe('starting libass', () => {
   it('probes for SIMD with the bytes jassub itself uses', () => {
     /*
       JASSUB picks its build with `_supportsSIMD ? modern : normal`, and
-      neither the flag nor the probe is exported. Apollo therefore keeps a
+      neither the flag nor the probe is exported. LiteFlix therefore keeps a
       copy, and a copy silently drifts: an upgrade that changes the probe
-      would leave Apollo warming the wrong file, costing exactly the two
+      would leave LiteFlix warming the wrong file, costing exactly the two
       megabytes this is meant to save, with nothing on screen to show it.
 
       So the copy is pinned to the original. If this fails after a jassub

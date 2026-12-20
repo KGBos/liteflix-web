@@ -4,7 +4,7 @@ import type { SubtitleTrack } from './playback'
 /**
  * The subtitle choice a viewer made, kept for the next time they press play.
  *
- * Apollo had no memory of this at all. Choosing a track lasted exactly as long
+ * LiteFlix had no memory of this at all. Choosing a track lasted exactly as long
  * as the player was open: leaving and coming back ran the automatic selection
  * again, which knows only the one language in Settings, so a show watched with
  * its English track came back in whatever that setting said — or in nothing.
@@ -46,11 +46,11 @@ import type { SubtitleTrack } from './playback'
 export type SubtitleChoice = { kind: 'off' } | { kind: 'language'; language: string }
 
 /*
-  Under the `apollo.` prefix deliberately: `keysToPurgeOnSwitch` is deny-by-
+  Under the `liteflix.` prefix deliberately: `keysToPurgeOnSwitch` is deny-by-
   default over that prefix, so signing out or switching user takes this with
   it without anything here having to remember to ask.
 */
-const KEY = 'apollo.subtitleChoice'
+const KEY = 'liteflix.subtitleChoice'
 
 /**
  * How many shows are remembered.

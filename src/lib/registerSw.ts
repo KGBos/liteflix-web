@@ -3,7 +3,7 @@
  *
  * Deliberately not registered on the hosted demo: that page is a shop window
  * people visit once, and leaving a worker installed on github.io would keep
- * serving them a cached Apollo long after they had finished looking.
+ * serving them a cached LiteFlix long after they had finished looking.
  */
 export function registerServiceWorker() {
   if (import.meta.env.DEV || import.meta.env.VITE_DEMO) return

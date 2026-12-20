@@ -7,7 +7,7 @@
  * when the tab closes, which is the right lifetime for "shuffle this show".
  */
 
-const KEY = 'apollo.playQueue'
+const KEY = 'liteflix.playQueue'
 
 export interface PlayQueue {
   /** The series this queue belongs to; a queue never crosses shows. */

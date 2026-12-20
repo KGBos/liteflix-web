@@ -304,34 +304,34 @@ describe('accountsToOffer', () => {
 
 describe('keysToPurgeOnSwitch', () => {
   const present = [
-    'apollo.session',
-    'apollo.settings',
-    'apollo.playQueue',
-    'apollo.seerrAutoConnectError',
-    'apollo.deviceId',
-    'apollo.accounts',
+    'liteflix.session',
+    'liteflix.settings',
+    'liteflix.playQueue',
+    'liteflix.seerrAutoConnectError',
+    'liteflix.deviceId',
+    'liteflix.accounts',
     'jellyfin_credentials',
     'theme',
   ]
 
   it('takes the outgoing person’s state with them', () => {
     const purged = keysToPurgeOnSwitch(present)
-    expect(purged).toContain('apollo.session')
-    expect(purged).toContain('apollo.settings')
-    expect(purged).toContain('apollo.playQueue')
-    expect(purged).toContain('apollo.seerrAutoConnectError')
+    expect(purged).toContain('liteflix.session')
+    expect(purged).toContain('liteflix.settings')
+    expect(purged).toContain('liteflix.playQueue')
+    expect(purged).toContain('liteflix.seerrAutoConnectError')
   })
 
   it('keeps what identifies the device rather than the person', () => {
     const purged = keysToPurgeOnSwitch(present)
-    expect(purged).not.toContain('apollo.deviceId')
-    expect(purged).not.toContain('apollo.accounts')
+    expect(purged).not.toContain('liteflix.deviceId')
+    expect(purged).not.toContain('liteflix.accounts')
   })
 
-  it('purges an apollo key nobody has thought of yet', () => {
+  it('purges an liteflix key nobody has thought of yet', () => {
     // The point of the default: a key added later is purged unless someone
     // deliberately adds it to the keep list.
-    expect(keysToPurgeOnSwitch(['apollo.watchHistory'])).toEqual(['apollo.watchHistory'])
+    expect(keysToPurgeOnSwitch(['liteflix.watchHistory'])).toEqual(['liteflix.watchHistory'])
   })
 
   it('leaves other applications on the origin alone', () => {
@@ -379,28 +379,28 @@ beforeEach(() => {
 describe('the remembered list on a real device', () => {
   it('survives a sign-in, a switch and the next sign-in', () => {
     rememberSignIn({ server: SERVER, userId: 'ada', userName: 'Ada', avatarTag: 'tag' })
-    local.store['apollo.session'] = '{"token":"secret"}'
-    local.store['apollo.settings'] = '{"subtitleSize":200}'
-    session.store['apollo.playQueue'] = '{"ids":["ep1"]}'
+    local.store['liteflix.session'] = '{"token":"secret"}'
+    local.store['liteflix.settings'] = '{"subtitleSize":200}'
+    session.store['liteflix.playQueue'] = '{"ids":["ep1"]}'
 
     purgeDeviceState()
 
     expect(loadAccounts().map((a) => a.userName)).toEqual(['Ada'])
-    expect(local.store['apollo.session']).toBeUndefined()
-    expect(local.store['apollo.settings']).toBeUndefined()
+    expect(local.store['liteflix.session']).toBeUndefined()
+    expect(local.store['liteflix.settings']).toBeUndefined()
     // The play queue is the leak nobody looks for: it lives in the other store.
-    expect(session.store['apollo.playQueue']).toBeUndefined()
+    expect(session.store['liteflix.playQueue']).toBeUndefined()
   })
 
   it('keeps the device id, which identifies the browser rather than the person', () => {
-    local.store['apollo.deviceId'] = 'abc-123'
+    local.store['liteflix.deviceId'] = 'abc-123'
     purgeDeviceState()
-    expect(local.store['apollo.deviceId']).toBe('abc-123')
+    expect(local.store['liteflix.deviceId']).toBe('abc-123')
   })
 
   it('never writes a token alongside the remembered profile', () => {
     rememberSignIn({ server: SERVER, userId: 'ada', userName: 'Ada', avatarTag: null })
-    expect(local.store['apollo.accounts']).not.toContain('token')
+    expect(local.store['liteflix.accounts']).not.toContain('token')
   })
 
   it('forgets one person without forgetting the household', () => {
@@ -419,8 +419,8 @@ describe('the remembered list on a real device', () => {
     })
     expect(loadAccounts()).toEqual([])
     // A blocked localStorage must not stop sessionStorage being cleaned.
-    session.store['apollo.playQueue'] = '{"ids":["ep1"]}'
+    session.store['liteflix.playQueue'] = '{"ids":["ep1"]}'
     expect(() => purgeDeviceState()).not.toThrow()
-    expect(session.store['apollo.playQueue']).toBeUndefined()
+    expect(session.store['liteflix.playQueue']).toBeUndefined()
   })
 })

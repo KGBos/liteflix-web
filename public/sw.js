@@ -1,5 +1,5 @@
 /*
-  Apollo's service worker.
+  LiteFlix's service worker.
 
   Its caching rules are shaped by a bug this project already had: a stale
   index.html referencing chunk filenames that a deploy had deleted, which left
@@ -18,7 +18,7 @@
     else          business, and caching them here would fight it.
 */
 
-const VERSION = 'apollo-v1'
+const VERSION = 'liteflix-v1'
 const SHELL = `${VERSION}-shell`
 const ASSETS = `${VERSION}-assets`
 const KEEP = new Set([SHELL, ASSETS])

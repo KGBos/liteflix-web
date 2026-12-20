@@ -1,11 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-export interface ApolloRuntimeConfig {
+export interface LiteFlixRuntimeConfig {
   jellyseerrTarget: string
 }
 
-export function readConfig(): Promise<ApolloRuntimeConfig>
-export function writeConfig(next: Partial<ApolloRuntimeConfig>): Promise<ApolloRuntimeConfig>
+export function readConfig(): Promise<LiteFlixRuntimeConfig>
+export function writeConfig(next: Partial<LiteFlixRuntimeConfig>): Promise<LiteFlixRuntimeConfig>
 export function normalizeTarget(value: unknown): string | null
 export function isJellyfinAdmin(args: { server?: string; token?: string }): Promise<boolean>
 export function handleConfigRequest(req: IncomingMessage, res: ServerResponse): Promise<boolean>

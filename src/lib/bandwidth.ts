@@ -83,7 +83,7 @@ export const CEILING_BPS = 120_000_000
  */
 export const MEASUREMENT_TTL_MS = 10 * 60 * 1000
 
-export const CACHE_KEY = 'apollo.bandwidth'
+export const CACHE_KEY = 'liteflix.bandwidth'
 
 export interface ProbeResult {
   /** How many bytes actually arrived. */

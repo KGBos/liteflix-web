@@ -4,12 +4,12 @@ import { APP_NAME, pageTitle } from '../pageTitle'
 describe('pageTitle', () => {
   it('names the screen before the app', () => {
     // Tab strips truncate from the right, so the differing part goes first.
-    expect(pageTitle('Breaking Bad')).toBe('Breaking Bad · Apollo')
+    expect(pageTitle('Breaking Bad')).toBe('Breaking Bad · LiteFlix')
   })
 
   it('reads most specific first', () => {
     expect(pageTitle('The Chosen Future', 'Gundam SEED Destiny')).toBe(
-      'The Chosen Future · Gundam SEED Destiny · Apollo',
+      'The Chosen Future · Gundam SEED Destiny · LiteFlix',
     )
   })
 
@@ -21,12 +21,12 @@ describe('pageTitle', () => {
   it('drops missing parts instead of leaving a gap', () => {
     // Callers pass values that are still loading; branching on that at every
     // call site is how half of them end up not branching at all.
-    expect(pageTitle(undefined, 'Anime')).toBe('Anime · Apollo')
-    expect(pageTitle('Anime', null)).toBe('Anime · Apollo')
+    expect(pageTitle(undefined, 'Anime')).toBe('Anime · LiteFlix')
+    expect(pageTitle('Anime', null)).toBe('Anime · LiteFlix')
   })
 
   it('trims whitespace rather than trusting it', () => {
-    expect(pageTitle('  Anime  ')).toBe('Anime · Apollo')
+    expect(pageTitle('  Anime  ')).toBe('Anime · LiteFlix')
     expect(pageTitle('   ')).toBe(APP_NAME)
   })
 

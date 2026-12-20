@@ -12,7 +12,7 @@ import type { Settings } from './settings'
  * length, which is the reason this exists at all.
  */
 
-const STYLE_ID = 'apollo-subtitle-css'
+const STYLE_ID = 'liteflix-subtitle-css'
 
 /**
  * The faces on offer, and the stacks they mean.
@@ -176,7 +176,7 @@ export function subtitleSizeStatus({
 }: {
   textTrackIndex: number | null
   burnedSubIndex: number | undefined
-  /** The chosen track is a bitmap Apollo draws itself, rather than text. */
+  /** The chosen track is a bitmap LiteFlix draws itself, rather than text. */
   pictureTrack: boolean
 }): SubtitleSizeStatus {
   if (burnedSubIndex != null) {

@@ -146,9 +146,9 @@ describe('summariseDevices', () => {
     const overview = summarise([
       device({ Id: 'x', AppName: 'Findroid', DateLastActivity: daysAgo(1) }),
       device({ Id: 'y', AppName: 'Infuse', DateLastActivity: daysAgo(30) }),
-      device({ Id: 'this-one', AppName: 'Apollo', DateLastActivity: daysAgo(200) }),
+      device({ Id: 'this-one', AppName: 'LiteFlix', DateLastActivity: daysAgo(200) }),
     ])
-    expect(overview.groups.map((g) => g.appName)).toEqual(['Apollo', 'Findroid', 'Infuse'])
+    expect(overview.groups.map((g) => g.appName)).toEqual(['LiteFlix', 'Findroid', 'Infuse'])
     expect(overview.groups[0].containsCurrent).toBe(true)
   })
 
@@ -171,7 +171,7 @@ describe('summariseDevices', () => {
 
   /*
     One device, listed once per account that has used it. Seen on 12.4.0: the
-    browser this app is running in came back twice — as `nobody` on Apollo
+    browser this app is running in came back twice — as `nobody` on LiteFlix
     1.15.0 and as `David` on 1.0.0 — with one id between them. React was given
     the same key twice, the list drew THIS DEVICE twice, and both the total
     and the unused count were one too high.
@@ -218,8 +218,8 @@ describe('summariseDevices', () => {
 
   it('does not let a folded row take its app name from the older entry', () => {
     const overview = summarise([
-      device({ Id: 'shared', AppName: 'Apollo', AppVersion: '1.0.0', DateLastActivity: daysAgo(400) }),
-      device({ Id: 'shared', AppName: 'Apollo', AppVersion: '1.15.0', DateLastActivity: daysAgo(1) }),
+      device({ Id: 'shared', AppName: 'LiteFlix', AppVersion: '1.0.0', DateLastActivity: daysAgo(400) }),
+      device({ Id: 'shared', AppName: 'LiteFlix', AppVersion: '1.15.0', DateLastActivity: daysAgo(1) }),
     ])
 
     expect(overview.rows[0].appVersion).toBe('1.15.0')
@@ -269,7 +269,7 @@ describe('deviceScopes', () => {
 
 describe('revokePlan', () => {
   const overview = summarise([
-    device({ Id: 'this-one', Name: 'Firefox', AppName: 'Apollo' }),
+    device({ Id: 'this-one', Name: 'Firefox', AppName: 'LiteFlix' }),
     device({ Id: 'fresh', Name: 'Chrome', DateLastActivity: daysAgo(2) }),
     device({ Id: 'old-1', DateLastActivity: daysAgo(120) }),
     device({ Id: 'old-2', DateLastActivity: undefined }),
@@ -448,7 +448,7 @@ describe('api.devices', () => {
   function stub(devices: DeviceInfo[] = []) {
     const urls: { url: string; method: string }[] = []
     vi.stubGlobal('localStorage', {
-      getItem: (k: string) => (k === 'apollo.deviceId' ? 'this-one' : null),
+      getItem: (k: string) => (k === 'liteflix.deviceId' ? 'this-one' : null),
       setItem: () => {},
     })
     vi.stubGlobal('navigator', { userAgent: 'Chrome/1' })

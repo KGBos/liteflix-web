@@ -114,7 +114,7 @@ describe('contentTypeFor', () => {
 })
 
 /*
-  Apollo sent every byte of itself uncompressed for nineteen releases. The
+  LiteFlix sent every byte of itself uncompressed for nineteen releases. The
   proxy in front of the author's install hid the half that mattered least:
   nginx's default `gzip_types` is `text/html` alone, so the page arrived
   compressed while the 600 kB entry chunk, the 95 kB stylesheet, hls.js and
@@ -186,7 +186,7 @@ describe('acceptedEncodings', () => {
 
 describe('isCompressible', () => {
   it('takes the big text and WebAssembly', () => {
-    // The wasm is the single largest thing Apollo ever sends, and the one
+    // The wasm is the single largest thing LiteFlix ever sends, and the one
     // every ASS subtitle in a cold browser waits for.
     expect(isCompressible('/assets/jassub-worker-modern-D8KyP8li.wasm', 2_082_000)).toBe(true)
     expect(isCompressible('/assets/index-abc.js', 600_000)).toBe(true)

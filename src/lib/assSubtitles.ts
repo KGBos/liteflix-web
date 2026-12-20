@@ -54,7 +54,7 @@ export function assStreamPath(itemId: string, mediaSourceId: string, index: numb
 }
 
 /**
- * Jellyfin's fallback fonts, which Apollo had never asked for before this.
+ * Jellyfin's fallback fonts, which LiteFlix had never asked for before this.
  *
  * The eight ASS files measured carry no `[Fonts]` section at all, so every
  * font they name has to come from somewhere else. libass ships with Liberation
