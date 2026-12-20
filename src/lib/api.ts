@@ -41,7 +41,7 @@ import type {
 } from '@jellyfin/sdk/lib/generated-client/models'
 
 export const CLIENT_NAME = 'Liteflix'
-import { reportSessionExpired } from './sessionExpiry'
+import { reportSessionExpired, sessionGeneration } from './sessionExpiry'
 /**
  * Sent on every request and recorded by the server against the session, so a
  * wrong value here is what the admin dashboard and the Devices list show.
@@ -341,6 +341,7 @@ export function scaleForDisplay(width: number): number {
 }
 
 export class JellyfinApi {
+  private readonly generation = sessionGeneration()
   readonly session: Session
 
   constructor(session: Session) {
@@ -377,7 +378,7 @@ export class JellyfinApi {
     })
     if (!res.ok) {
       const detail = await res.text().catch(() => '')
-      if (res.status === 401) reportSessionExpired()
+      if (res.status === 401) reportSessionExpired(this.generation)
       throw new ApiError(
         `${rest.method ?? 'GET'} ${path} failed (${res.status})`,
         res.status,
@@ -851,7 +852,7 @@ export class JellyfinApi {
       headers: { Authorization: authHeader(this.session.token) },
     })
     if (!res.ok) {
-      if (res.status === 401) reportSessionExpired()
+      if (res.status === 401) reportSessionExpired(this.generation)
       throw new ApiError(`Could not read the subtitle file (${res.status})`, res.status)
     }
     return res.text()
@@ -1269,7 +1270,7 @@ export class JellyfinApi {
       headers: { Authorization: authHeader(this.session.token) },
     })
     if (!res.ok) {
-      if (res.status === 401) reportSessionExpired()
+      if (res.status === 401) reportSessionExpired(this.generation)
       throw new ApiError(`Could not read ${name} (${res.status})`, res.status)
     }
     return res.text()
@@ -1669,7 +1670,7 @@ export class JellyfinApi {
       signal,
     })
     if (!res.ok) {
-      if (res.status === 401) reportSessionExpired()
+      if (res.status === 401) reportSessionExpired(this.generation)
       throw new ApiError(`GET /Playback/BitrateTest failed (${res.status})`, res.status, '', true)
     }
     const body = await res.arrayBuffer()
@@ -1811,6 +1812,14 @@ async function reachableFetch(url: string, init?: RequestInit): Promise<Response
     // the address is right and nothing about it needs checking.
     throw new ApiError(unreachableMessage(url), 0)
   }
+}
+
+export function loginError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 429) return 'Too many sign-in attempts. Please try again later.'
+    if (error.status === 401 || error.status === 403) return 'Invalid credentials'
+  }
+  return 'The server is unavailable. Please try again later.'
 }
 
 export async function authenticate(

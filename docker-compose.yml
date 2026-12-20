@@ -2,10 +2,6 @@ services:
   liteflix:
     build:
       context: .
-      args:
-        # Prefills the sign-in form. Use an address browsers can reach — see
-        # the note on mixed content in the README.
-        VITE_JELLYFIN_SERVER: ${VITE_JELLYFIN_SERVER:-}
     image: liteflix-jellyfin
     container_name: liteflix
     restart: unless-stopped

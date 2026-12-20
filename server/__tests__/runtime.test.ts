@@ -81,6 +81,7 @@ beforeAll(async () => {
   })
   attackerUrl = await listen(attackerServer)
 
+  delete process.env.VITE_JELLYFIN_SERVER
   process.env.LITEFLIX_CONFIG = configPath
   process.env.JELLYFIN_TARGET = trustedUrl
   runtime = await import('../runtime.mjs')
@@ -168,4 +169,14 @@ describe('runtime config auth hardening', () => {
     expect(restoreRes.status).toBe(200)
     expect(restoreRes.json.jellyseerrTarget).toBe('http://internal-seerr:5055')
   })
+})
+
+it('replaces the complete config without changing the previous file in place', async () => {
+  const { linkSync, readFileSync } = await import('node:fs')
+  const previous = path.join(tmpDir, 'previous')
+  linkSync(configPath, previous)
+  const before = readFileSync(previous, 'utf8')
+  await runtime.writeConfig({ jellyseerrTarget: 'http://new:5055' })
+  expect(readFileSync(previous, 'utf8')).toBe(before)
+  expect(JSON.parse(readFileSync(configPath, 'utf8')).jellyseerrTarget).toBe('http://new:5055')
 })

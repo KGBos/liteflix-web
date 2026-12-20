@@ -8,14 +8,11 @@ import http from 'node:http'
 import https from 'node:https'
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { handleConfigRequest, proxyJellyseerr, readConfig } from './runtime.mjs'
+import { getTrustedJellyfinServer, handleConfigRequest, proxyJellyseerr, readConfig } from './runtime.mjs'
 import { wantsSpaFallback, contentTypeFor, pickVariant } from './static.mjs'
 
 const PORT = Number(process.env.PORT ?? 4173)
 const DIST = process.env.LITEFLIX_DIST ?? path.resolve(process.cwd(), 'dist')
-const JELLYFIN_TARGET = (process.env.JELLYFIN_TARGET?.trim() || 'http://DUMB:8096').replace(/\/+$/, '')
-
-// Sliding-window per-IP rate limit for login attempts.
 const LOGIN_LIMIT_MAX = 10
 const LOGIN_LIMIT_WINDOW_MS = 5 * 60 * 1000
 const loginAttempts = new Map()
@@ -57,7 +54,7 @@ function allowLoginAttempt(ip) {
   return true
 }
 
-function proxyJellyfin(req, res) {
+async function proxyJellyfin(req, res) {
   const url = req.url ?? '/'
   if (url !== '/jf' && !url.startsWith('/jf/') && !url.startsWith('/jf?')) {
     return false
@@ -86,7 +83,14 @@ function proxyJellyfin(req, res) {
     }
   }
 
-  const target = new URL(stripped, JELLYFIN_TARGET)
+  const base = getTrustedJellyfinServer(await readConfig())
+  if (res.destroyed) return true
+  if (!base) {
+    res.writeHead(503)
+    res.end('Jellyfin is not configured')
+    return true
+  }
+  const target = new URL(base + stripped)
   const lib = target.protocol === 'https:' ? https : http
 
   const headers = { ...req.headers }
@@ -109,6 +113,8 @@ function proxyJellyfin(req, res) {
       outHeaders['x-frame-options'] = 'DENY'
       outHeaders['referrer-policy'] = 'no-referrer'
       res.writeHead(upRes.statusCode ?? 502, outHeaders)
+      upRes.on('error', () => res.destroy())
+      res.once('close', () => { if (!upRes.complete) upRes.destroy() })
       upRes.pipe(res)
     },
   )
@@ -122,6 +128,7 @@ function proxyJellyfin(req, res) {
     }
   })
 
+  res.once('close', () => { if (!res.writableFinished) upstream.destroy() })
   req.pipe(upstream)
   return true
 }
@@ -129,7 +136,7 @@ function proxyJellyfin(req, res) {
 const server = http.createServer(async (req, res) => {
   try {
     setStealthHeaders(res)
-    if (proxyJellyfin(req, res)) return
+    if (await proxyJellyfin(req, res)) return
     if (await handleConfigRequest(req, res)) return
     if (await proxyJellyseerr(req, res)) return
     serveStatic(req, res)
@@ -175,13 +182,51 @@ function serveStatic(req, res) {
   createReadStream(variant.path).pipe(res)
 }
 
+// Only the Jellyfin socket can upgrade. Preserve any frames received with the handshake.
+server.on('upgrade', async (req, socket, head) => {
+  if (req.url.split('?')[0] !== '/jf/socket' || req.headers.upgrade?.toLowerCase() !== 'websocket') {
+    return socket.destroy()
+  }
+  socket.on('error', () => socket.destroy())
+  try {
+    const base = getTrustedJellyfinServer(await readConfig())
+    if (!base || socket.destroyed) return socket.destroy()
+    const target = new URL(base + req.url.slice(3))
+    const client = target.protocol === 'https:' ? https : http
+    const upstream = client.request(target, { headers: { ...req.headers, host: target.host } })
+    socket.once('close', () => upstream.destroy())
+    upstream.on('error', () => socket.destroy())
+    upstream.on('response', (response) => {
+      response.destroy()
+      socket.destroy()
+    })
+    upstream.on('upgrade', (response, peer, first) => {
+      if (socket.destroyed) return peer.destroy()
+      peer.on('error', () => socket.destroy())
+      peer.once('close', () => socket.destroy())
+      socket.once('close', () => peer.destroy())
+      socket.write('HTTP/1.1 101 Switching Protocols\r\n')
+      for (let i = 0; i < response.rawHeaders.length; i += 2) {
+        socket.write(response.rawHeaders[i] + ': ' + response.rawHeaders[i + 1] + '\r\n')
+      }
+      socket.write('\r\n')
+      if (first.length) socket.write(first)
+      if (head.length) peer.write(head)
+      socket.pipe(peer).pipe(socket)
+    })
+    upstream.end()
+  } catch {
+    socket.destroy()
+  }
+})
+
 server.listen(PORT, () => {
   void readConfig().then((c) =>
     console.log(
-      `Liteflix/Liteflix on http://localhost:${PORT}\n` +
+      `Liteflix/Liteflix on http://localhost:${server.address().port}\n` +
         `  serving    ${DIST}\n` +
-        `  Jellyfin   -> ${JELLYFIN_TARGET}\n` +
+        `  Jellyfin   -> ${getTrustedJellyfinServer(c) || '(not configured)'}\n` +
         `  Jellyseerr -> ${c.jellyseerrTarget || '(not configured)'}`,
     ),
-  )
+  ).catch(() => {})
 })

@@ -34,6 +34,12 @@ const listeners = new Set<Listener>()
 
 /** Latched by the first refusal, cleared when somebody signs in again. */
 let expired = false
+let generation = 0
+
+// A client keeps the generation it was created in, even across a user switch.
+export function sessionGeneration() {
+  return generation
+}
 
 /**
  * Whether the sign-in screen still owes somebody an explanation.
@@ -44,8 +50,8 @@ let expired = false
 let noticePending = false
 
 /** A request was refused for a token the server no longer accepts. */
-export function reportSessionExpired(): void {
-  if (expired) return
+export function reportSessionExpired(source = generation): void {
+  if (source !== generation || expired) return
   expired = true
   noticePending = true
   for (const listener of [...listeners]) {
@@ -78,6 +84,7 @@ export function takeSessionExpiredNotice(): boolean {
 
 /** A new session: arm the latch again. */
 export function resetSessionExpiry(): void {
+  generation++
   expired = false
   noticePending = false
 }

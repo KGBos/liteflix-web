@@ -2,9 +2,9 @@
 #
 # Update Liteflix in place. Run as root inside the container:
 #
-#   /opt/liteflix/scripts/update.sh              latest release (default)
+#   /opt/liteflix/scripts/update.sh              latest compatible release (default)
 #   /opt/liteflix/scripts/update.sh --edge       current main, unreleased
-#   /opt/liteflix/scripts/update.sh --ref v1.0.0 a specific tag or branch
+#   /opt/liteflix/scripts/update.sh --ref REF    a compatible tag or branch
 #   /opt/liteflix/scripts/update.sh --force      rebuild even if nothing changed
 #   /opt/liteflix/scripts/update.sh --build      build here instead of downloading
 #   /opt/liteflix/scripts/update.sh --service    reinstall the systemd unit only
@@ -134,17 +134,37 @@ printf '%s\n' "${BOLD}Updating $APP_DIR${RESET} ${DIM}(currently $was)${RESET}"
 # commit, and --prune-tags so a deleted release does not linger forever.
 git fetch --quiet --tags --force --prune --prune-tags origin
 
+# Both scripts run standalone. Check the candidate tree, never the running copy.
+compatible_release() {
+  git cat-file -e "$1:liteflix.service" 2>/dev/null &&
+    git grep -q -E "['\"]/jf(/|['\"])" "$1" -- server/index.mjs
+}
+
 if [[ -z "$REF" ]]; then
-  # Highest version tag, not the most recently created one: a patch cut for an
-  # older line after a newer release must not drag the server backwards.
-  REF=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
-  [[ -n "$REF" ]] || die "No release tags found. Use --edge to follow main."
+  while IFS= read -r tag; do
+    [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+    if compatible_release "refs/tags/$tag"; then
+      REF=$tag
+      break
+    fi
+  done < <(git tag --list 'v*' --sort=-v:refname)
+  [[ -n "$REF" ]] || die "No compatible Liteflix release. Use --edge to follow main explicitly."
+  refspec="refs/tags/$REF"
+else
+  refspec=$REF
 fi
 
-git rev-parse --verify --quiet "${REF}^{commit}" >/dev/null \
-  || die "No such tag or branch: $REF"
+commit=$(git rev-parse --verify --quiet --end-of-options "${refspec}^{commit}") ||
+  die "No such tag or branch: $REF"
+compatible_release "$commit" || die "$REF lacks liteflix.service or the /jf proxy. Use --edge to follow main explicitly."
+target=$(git rev-parse --short "$commit")
 
-target=$(git rev-parse --short "${REF}^{commit}")
+healthy() {
+  local port
+  port=$(sed -n 's/^Environment=PORT=\(.*\)$/\1/p' "/etc/systemd/system/${SERVICE}.service" 2>/dev/null || true)
+  systemctl is-active --quiet "$SERVICE" &&
+    curl -fsS --max-time 3 "http://127.0.0.1:${port:-4173}/index.html" | cmp -s - "$APP_DIR/dist/index.html"
+}
 
 if [[ "$before" == "$target" ]]; then
   ok "already on $REF ($target)"
@@ -158,7 +178,7 @@ if [[ "$before" == "$target" ]]; then
   # this said there was nothing to do while serving the previous release. The
   # stamp is written only after a build or download has actually landed, so an
   # install that predates it rebuilds once and is correct from then on.
-  if [[ $FORCE -eq 0 && "$(cat "$APP_DIR/dist/.liteflix-build" 2>/dev/null)" == "$target" ]]; then
+  if [[ $FORCE -eq 0 && "$(cat "$APP_DIR/dist/.liteflix-build" 2>/dev/null)" == "$target" ]] && healthy; then
     printf '%s\n' "  ${DIM}nothing to do — --force to rebuild anyway${RESET}"
     exit 0
   fi
@@ -181,15 +201,30 @@ after=$(git rev-parse --short HEAD)
 #
 # `server/` imports only Node builtins, so nothing here needs node_modules.
 
+stage=$(mktemp -d "$APP_DIR/.update.XXXXXXXX")
+finish_update() {
+  local status=$?
+  trap - EXIT
+  if [[ $status -ne 0 && -d "$stage/previous" ]]; then
+    echo "Restoring previous client" >&2
+    if [[ -d "$APP_DIR/dist" ]]; then mv "$APP_DIR/dist" "$stage/failed"; fi
+    mv "$stage/previous" "$APP_DIR/dist"
+    systemctl restart "$SERVICE" || echo "Service needs attention" >&2
+  fi
+  rm -rf "$stage"
+  if [[ -n "${LITEFLIX_SELF:-}" ]]; then rm -f "$LITEFLIX_SELF"; fi
+  exit "$status"
+}
+trap finish_update EXIT
+trap 'exit 1' HUP INT TERM
+
 fetch_prebuilt() {
-  local tag="$1" tmp asset sum
+  local tag="$1" tmp="$stage" asset
   # Only a real release has an artifact. --edge is a branch, and a branch has
   # no release to carry one.
   [[ "$tag" == v* ]] || return 1
 
   asset="liteflix-dist-${tag}.tar.gz"
-  tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' RETURN
 
   # Overridable so this path can be exercised against a local server, and so a
   # deployment behind a mirror is not forced to build instead.
@@ -231,8 +266,7 @@ fetch_prebuilt() {
   tar -xzf "$tmp/$asset" -C "$tmp/unpack" --no-same-owner || return 1
   [[ -f "$tmp/unpack/dist/index.html" ]] || return 1
 
-  rm -rf "$APP_DIR/dist"
-  mv "$tmp/unpack/dist" "$APP_DIR/dist"
+  mv "$tmp/unpack/dist" "$stage/next" || return 1
   ok "downloaded the built client for $tag"
 }
 
@@ -259,7 +293,9 @@ build_here() {
   printf '%s\n' "  ${DIM}building locally — this needs about ${BUILD_NEEDS_MB} MB of memory${RESET}"
   [[ $avail -gt 0 && $avail -lt $BUILD_NEEDS_MB ]] && printf '%s\n' "  ${RED}only ${avail} MB free; this may be killed${RESET}" >&2
   npm ci --silent
-  npm run build
+  node_modules/.bin/tsc -b
+  node_modules/.bin/vite build --outDir "$stage/next"
+  node scripts/precompress.mjs "$stage/next"
 }
 
 if [[ $BUILD -eq 1 ]]; then
@@ -269,27 +305,18 @@ elif ! fetch_prebuilt "$REF"; then
   build_here
 fi
 
-# Written last, and only here: this file is what the next run trusts when it
-# decides whether there is anything to do. Anything that fails above exits
-# before this line, which is the point — an unstamped dist is a dist nobody
-# has promised anything about.
-printf '%s\n' "$after" > "$APP_DIR/dist/.liteflix-build"
-
+[[ -s "$stage/next/index.html" ]] || die "Missing built page"
 sync_unit
-
-# Local configuration must survive an update.
-for f in .env liteflix.runtime.json; do
-  [[ -e "$f" ]] && printf '%s\n' "  ${DIM}kept $f${RESET}"
-done
-
 chown -R "$OWNER:$OWNER" "$APP_DIR"
+if [[ -d "$APP_DIR/dist" ]]; then mv "$APP_DIR/dist" "$stage/previous"; fi
+mv "$stage/next" "$APP_DIR/dist"
 systemctl restart "$SERVICE"
-sleep 2
-
-if systemctl is-active --quiet "$SERVICE"; then
-  ok "$SERVICE restarted on ${REF} ($after)"
-else
-  printf '%s\n' "${RED}✗ $SERVICE did not come back. Recent log:${RESET}"
-  journalctl -u "$SERVICE" -n 20 --no-pager
-  exit 1
-fi
+for attempt in {1..10}; do
+  if healthy; then
+    printf '%s\n' "$after" > "$APP_DIR/dist/.liteflix-build"
+    ok "$SERVICE restarted on ${REF} ($after)"
+    exit 0
+  fi
+  sleep 1
+done
+die "$SERVICE did not serve the new page"

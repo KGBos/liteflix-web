@@ -28,10 +28,14 @@ function liteflixRuntime() {
   return {
     name: 'liteflix-runtime',
     configureServer(server: { middlewares: { use: (fn: unknown) => void } }) {
-      server.middlewares.use(async (req: never, res: never, next: () => void) => {
-        if (await handleConfigRequest(req, res)) return
-        if (await proxyJellyseerr(req, res)) return
-        next()
+      server.middlewares.use(async (req: never, res: never, next: (err?: unknown) => void) => {
+        try {
+          if (await handleConfigRequest(req, res)) return
+          if (await proxyJellyseerr(req, res)) return
+          next()
+        } catch (err) {
+          next(err)
+        }
       })
     },
   }

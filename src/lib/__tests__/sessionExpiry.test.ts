@@ -128,3 +128,28 @@ describe('what a failure says to the person reading it', () => {
     expect(err.status).toBe(401)
   })
 })
+
+it('ignores a delayed 401 from the previous user without silencing the next one', async () => {
+  const { JellyfinApi } = await import('../api')
+  const client = (id: string) => new JellyfinApi({
+    server: 'https://example.test', token: id, userName: id, userId: id,
+  })
+  vi.stubGlobal('fetch', async () => new Response('', { status: 401 }))
+  try {
+    const pending = client('first').request('/Items')
+    resetSessionExpiry()
+    await expect(pending).rejects.toMatchObject({ status: 401 })
+    expect(sessionExpiryIsLatched()).toBe(false)
+    await expect(client('second').request('/Items')).rejects.toMatchObject({ status: 401 })
+    expect(sessionExpiryIsLatched()).toBe(true)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('distinguishes throttling and outages without exposing rejection details', async () => {
+  const { loginError } = await import('../api')
+  expect(loginError(new ApiError('private', 401))).toBe('Invalid credentials')
+  expect(loginError(new ApiError('private', 429))).toMatch(/Too many/)
+  for (const status of [0, 502, 503]) expect(loginError(new ApiError('private', status))).toMatch(/unavailable/)
+})

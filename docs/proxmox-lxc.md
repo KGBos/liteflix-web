@@ -2,6 +2,12 @@
 
 A plain Debian container running Node under systemd. No Docker layer.
 
+The one-command [installer](../README.md#proxmox-one-command) needs Git on
+the Proxmox host. It checks tags before creating a container. If only legacy
+tags such as `v1.19.4` exist, enter `main` at the Version prompt or set
+`REF=main` for an unattended install to opt into the development branch.
+The manual steps below build the default branch directly.
+
 ## 1. Create the container
 
 On the Proxmox host — unprivileged is fine, Liteflix needs no special capabilities:
@@ -11,7 +17,7 @@ pveam update && pveam download local debian-12-standard_12.7-1_amd64.tar.zst
 
 pct create 120 local:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst \
   --hostname liteflix \
-  --cores 1 --memory 512 --swap 256 \
+  --cores 1 --memory 2048 --swap 512 \
   --rootfs local-lvm:4 \
   --net0 name=eth0,bridge=vmbr0,ip=dhcp \
   --unprivileged 1 --features nesting=1 \
@@ -20,8 +26,8 @@ pct create 120 local:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst \
 pct start 120 && pct enter 120
 ```
 
-512 MB and one core is plenty: the server streams files and forwards requests,
-it does no transcoding. Transcoding stays on the Jellyfin host.
+The example allows 2 GB for the local build. Serving the built files uses
+less memory. Jellyfin handles transcoding.
 
 ## 2. Install Node and Liteflix
 
@@ -33,12 +39,10 @@ curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt install -y nodejs
 
 adduser --system --group --home /opt/liteflix liteflix
-git clone https://github.com/DPilat-Dev/Liteflix.git /opt/liteflix
+git clone https://github.com/KGBos/liteflix-web.git /opt/liteflix
 cd /opt/liteflix
 
-cp .env.example .env
-# Set VITE_JELLYFIN_SERVER to an address browsers can reach — see the note
-# about mixed content below.
+# Set JELLYFIN_TARGET to the Jellyfin URL reachable from the container.
 nano .env
 
 npm ci
@@ -63,7 +67,14 @@ and write access limited to `/opt/liteflix` — which it needs because
 
 ## 4. Updating
 
-From the Proxmox host:
+By default the updater selects the highest stable `vMAJOR.MINOR.PATCH` tag
+that includes `liteflix.service` and the Jellyfin `/jf` proxy. If none qualify,
+it stops before checkout. To use the development branch, run
+`/opt/liteflix/scripts/update.sh --edge` inside the container. Repeat the flag
+for each development update, including the first upgrade from an older
+updater that still selects legacy tags. A local build needs extra memory.
+
+To install the latest compatible release from the Proxmox host:
 
 ```bash
 pct exec <ctid> -- /opt/liteflix/scripts/update.sh
@@ -75,9 +86,10 @@ Or inside the container, as root:
 /opt/liteflix/scripts/update.sh
 ```
 
-It pulls, rebuilds, hands ownership back to the service account and restarts —
-reporting which commits arrived, and dumping the log if the service fails to
-come back.
+The updater stages a downloaded or locally built client, restarts Liteflix
+and checks that it serves the new page before recording success. On failure
+it restores the previous client when available. This does not roll back the
+server checkout or systemd unit. Check `journalctl -u liteflix` if startup fails.
 
 Two things worth knowing if you ever do it by hand. A minimal Debian container
 has **no `sudo`**, so `sudo -u liteflix …` will not work; you are already root.
@@ -91,24 +103,11 @@ git config --global --add safe.directory /opt/liteflix
 The installer does this for you. `.env` and `liteflix.runtime.json` are gitignored,
 so an update never overwrites your configuration.
 
-## 5. Mixed content — the one that will bite you
+## 5. Jellyfin connectivity
 
-The browser talks to Jellyfin **directly**, not through Liteflix. So if you put
-Liteflix behind HTTPS while `VITE_JELLYFIN_SERVER` still points at a plain
-`http://` LAN address, browsers block every Jellyfin request as mixed content
-and the app looks completely broken — with console errors that mention CORS
-rather than saying "mixed content".
-
-Pick one:
-
-| Setup | Works? |
-| --- | --- |
-| `http://liteflix.lan:4173` → `http://192.168.x.x:8096` | Yes — all plain HTTP |
-| `https://liteflix.example.com` → `https://jellyfin.example.com` | Yes — all HTTPS |
-| `https://liteflix.example.com` → `http://192.168.x.x:8096` | **No** — blocked |
-
-If you already publish Jellyfin over HTTPS, point `VITE_JELLYFIN_SERVER` at that
-hostname and both sides match.
+The container forwards `/jf` to `JELLYFIN_TARGET`, including any base path.
+Older installs can keep `VITE_JELLYFIN_SERVER`. Restart the service after changing
+the address. Use HTTPS for public access.
 
 ## 6. Optional: reverse proxy
 
@@ -118,6 +117,13 @@ Anything works, since Liteflix is a normal HTTP server. Example nginx:
 server {
     listen 443 ssl http2;
     server_name liteflix.example.com;
+
+    location = /jf/socket {
+        proxy_pass http://<container-ip>:4173;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
 
     location / {
         proxy_pass http://<container-ip>:4173;
