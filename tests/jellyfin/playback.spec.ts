@@ -24,11 +24,10 @@ async function initialize(request: APIRequestContext, name: string, password: st
   }
 
   await expect.poll(async () => {
-    const response = await request.get(server + '/System/Info/Public', { timeout: 2_000 }).catch(() => null)
+    const response = await request.get(server + '/Startup/User', { timeout: 5_000 }).catch(() => null)
     return response?.status()
   }, { timeout: 60_000 }).toBe(200)
 
-  await api('/Startup/User')
   await api('/Startup/User', { Name: name, Password: password })
   await api('/Startup/RemoteAccess', { EnableRemoteAccess: false, EnableAutomaticPortMapping: false })
   await api('/Startup/Complete', {})
