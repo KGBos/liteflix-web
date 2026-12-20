@@ -1,12 +1,12 @@
 {
-  "name": "apollo",
+  "name": "liteflix",
   "private": true,
   "version": "1.19.4",
   "description": "A modern, Netflix-style web client for Jellyfin.",
-  "homepage": "https://dpilat-dev.github.io/Apollo/",
+  "homepage": "https://dpilat-dev.github.io/Liteflix/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/DPilat-Dev/Apollo.git"
+    "url": "https://github.com/DPilat-Dev/Liteflix.git"
   },
   "license": "MIT",
   "type": "module",

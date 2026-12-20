@@ -1,38 +1,38 @@
 # Plain LXC / VM install, no Docker.
 #
-#   adduser --system --group apollo
-#   git clone <repo> /opt/apollo && cd /opt/apollo
+#   adduser --system --group liteflix
+#   git clone <repo> /opt/liteflix && cd /opt/liteflix
 #   npm ci && npm run build
-#   chown -R apollo:apollo /opt/apollo
-#   cp apollo.service /etc/systemd/system/
-#   systemctl enable --now apollo
+#   chown -R liteflix:liteflix /opt/liteflix
+#   cp liteflix.service /etc/systemd/system/
+#   systemctl enable --now liteflix
 #
 [Unit]
-Description=Apollo — a modern web client for Jellyfin
+Description=Liteflix — a modern web client for Jellyfin
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=apollo
-Group=apollo
-WorkingDirectory=/opt/apollo
+User=liteflix
+Group=liteflix
+WorkingDirectory=/opt/liteflix
 # Optional, and the leading '-' is what makes it so: an install that has no
 # .env must still start. It carries the Jellyfin address, which the server now
 # hands to the browser at runtime rather than having it compiled in.
-EnvironmentFile=-/opt/apollo/.env
+EnvironmentFile=-/opt/liteflix/.env
 Environment=NODE_ENV=production
 Environment=PORT=4173
-ExecStart=/usr/bin/node /opt/apollo/server/index.mjs
+ExecStart=/usr/bin/node /opt/liteflix/server/index.mjs
 Restart=on-failure
 RestartSec=5
 
-# The service only needs to read its own directory and write apollo.runtime.json.
+# The service only needs to read its own directory and write liteflix.runtime.json.
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/opt/apollo
+ReadWritePaths=/opt/liteflix
 
 [Install]
 WantedBy=multi-user.target

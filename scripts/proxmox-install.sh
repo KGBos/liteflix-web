@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
-# Apollo — Proxmox LXC installer
+# Liteflix — Proxmox LXC installer
 #
 # Run this ON THE PROXMOX HOST (not inside a container):
 #
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/DPilat-Dev/Apollo/main/scripts/proxmox-install.sh)"
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/DPilat-Dev/Liteflix/main/scripts/proxmox-install.sh)"
 #
-# Creates an unprivileged Debian container, installs Node and Apollo, and starts
+# Creates an unprivileged Debian container, installs Node and Liteflix, and starts
 # it under systemd. Every prompt has a default; press Enter to accept it.
 #
 # Non-interactive: set the same names as environment variables and pass --yes.
@@ -74,7 +74,7 @@ ask_yes_no() {
 
 # ------------------------------------------------------------- gather input
 
-step "Apollo — Proxmox LXC installer"
+step "Liteflix — Proxmox LXC installer"
 printf '%s\n' "${DIM}A modern web client for Jellyfin. Press Enter to accept each default.${RESET}"
 
 # Next free container id, so the default is always usable.
@@ -82,7 +82,7 @@ next_ctid=$(pvesh get /cluster/nextid 2>/dev/null || echo 120)
 
 step "Container"
 ask CTID       "Container ID"        "$next_ctid"
-ask CT_HOSTNAME "Hostname"           "apollo"
+ask CT_HOSTNAME "Hostname"           "liteflix"
 ask CORES      "CPU cores"           "1"
 ask RAM        "Memory (MB)"         "512"
 ask DISK       "Disk (GB)"           "4"
@@ -102,7 +102,7 @@ if [[ "$NET" != "dhcp" ]]; then
   ask GATEWAY "Gateway"                    ""
 fi
 
-step "Apollo"
+step "Liteflix"
 printf '%s\n' "${DIM}  The Jellyfin address only prefills the sign-in form — anyone can enter${RESET}"
 printf '%s\n' "${DIM}  a different one there. It must be reachable from the BROWSER, not just${RESET}"
 printf '%s\n' "${DIM}  from this container.${RESET}"
@@ -111,8 +111,8 @@ printf '%s\n' "${DIM}  from this container.${RESET}"
 ask JELLYFIN_URL   "Jellyfin address (required)"      ""
 printf '%s\n' "${DIM}  Optional. Leave blank to set it later in Dashboard → Connections.${RESET}"
 ask JELLYSEERR_URL "Jellyseerr address (optional)"    ""
-ask PORT           "Port Apollo listens on"           "4173"
-ask REPO           "Repository"                       "https://github.com/DPilat-Dev/Apollo.git"
+ask PORT           "Port Liteflix listens on"           "4173"
+ask REPO           "Repository"                       "https://github.com/DPilat-Dev/Liteflix.git"
 printf '%s\n' "${DIM}  Blank installs the latest release, which is what update.sh follows.${RESET}"
 printf '%s\n' "${DIM}  Name a tag to pin one, or 'main' to run unreleased code.${RESET}"
 ask REF            "Version (blank = latest release)"  ""
@@ -150,9 +150,9 @@ fi
 # Mixed content is the single most common way this install ends up broken.
 if [[ -n "${PUBLIC_HTTPS:-}" || "$JELLYFIN_URL" =~ ^http:// ]]; then
   if [[ "$JELLYFIN_URL" =~ ^http:// ]]; then
-    warn "Jellyfin is plain HTTP. If you later serve Apollo over HTTPS, browsers"
+    warn "Jellyfin is plain HTTP. If you later serve Liteflix over HTTPS, browsers"
     warn "will block every Jellyfin request as mixed content. Use an HTTPS"
-    warn "Jellyfin address if Apollo will be public."
+    warn "Jellyfin address if Liteflix will be public."
   fi
 fi
 
@@ -211,7 +211,7 @@ pct create "$CTID" "${TEMPLATE_STORE}:vztmpl/${template}" \
   --net0 "$net" \
   --unprivileged 1 --features nesting=1 \
   --onboot "$onboot" \
-  --description "Apollo — a modern web client for Jellyfin" >/dev/null
+  --description "Liteflix — a modern web client for Jellyfin" >/dev/null
 ok "created"
 
 pct start "$CTID" >/dev/null
@@ -233,46 +233,46 @@ run "export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get instal
 run "curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs >/dev/null"
 ok "node $(run 'node -v' | tr -d '\r')"
 
-step "Installing Apollo"
-run "adduser --system --group --home /opt/apollo apollo >/dev/null 2>&1 || true"
+step "Installing Liteflix"
+run "adduser --system --group --home /opt/liteflix liteflix >/dev/null 2>&1 || true"
 # Clone whole, then resolve — `--branch` cannot take "whatever the newest
 # release is", and landing on main would leave the box ahead of every release
 # so the first update.sh run would move it *backwards*.
-run "git clone -q '${REPO}' /opt/apollo"
+run "git clone -q '${REPO}' /opt/liteflix"
 if [[ -z "${REF:-}" ]]; then
-  REF=$(run "cd /opt/apollo && git tag --list 'v*' --sort=-v:refname | head -n 1" | tr -d '\r')
+  REF=$(run "cd /opt/liteflix && git tag --list 'v*' --sort=-v:refname | head -n 1" | tr -d '\r')
   [[ -n "$REF" ]] || die "No release tags found in ${REPO}. Re-run and name a branch."
 fi
 # A fresh clone only creates a local branch for the default one, so a branch
 # name that is not it resolves solely as origin/<name>. Try both, and check out
 # the commit rather than the name so either spelling lands the same way.
-TARGET=$(run "cd /opt/apollo && git rev-parse --verify --quiet '${REF}^{commit}' || git rev-parse --verify --quiet 'origin/${REF}^{commit}' || true" | tr -d '\r')
+TARGET=$(run "cd /opt/liteflix && git rev-parse --verify --quiet '${REF}^{commit}' || git rev-parse --verify --quiet 'origin/${REF}^{commit}' || true" | tr -d '\r')
 [[ -n "$TARGET" ]] || die "No such tag or branch in ${REPO}: ${REF}"
-run "cd /opt/apollo && git -c advice.detachedHead=false checkout --quiet --detach '${TARGET}'"
+run "cd /opt/liteflix && git -c advice.detachedHead=false checkout --quiet --detach '${TARGET}'"
 ok "on ${REF}"
 
 # .env is read at build time; the runtime file is what the dashboard edits.
-run "printf 'VITE_JELLYFIN_SERVER=%s\n' '${JELLYFIN_URL}' > /opt/apollo/.env"
+run "printf 'VITE_JELLYFIN_SERVER=%s\n' '${JELLYFIN_URL}' > /opt/liteflix/.env"
 if [[ -n "${JELLYSEERR_URL:-}" ]]; then
-  run "printf '{\n  \"jellyseerrTarget\": \"%s\"\n}\n' '${JELLYSEERR_URL}' > /opt/apollo/apollo.runtime.json"
+  run "printf '{\n  \"jellyseerrTarget\": \"%s\"\n}\n' '${JELLYSEERR_URL}' > /opt/liteflix/liteflix.runtime.json"
 fi
 
 info "building (this takes a couple of minutes) …"
-run "cd /opt/apollo && npm ci --silent >/dev/null 2>&1 && npm run build >/dev/null 2>&1"
-run "chown -R apollo:apollo /opt/apollo"
+run "cd /opt/liteflix && npm ci --silent >/dev/null 2>&1 && npm run build >/dev/null 2>&1"
+run "chown -R liteflix:liteflix /opt/liteflix"
 # The checkout is owned by the service account, so root — the only account in
 # a minimal container — cannot run git against it until this is set.
-run "git config --global --add safe.directory /opt/apollo"
+run "git config --global --add safe.directory /opt/liteflix"
 ok "built"
 
 step "Setting up the service"
-run "sed 's/^Environment=PORT=.*/Environment=PORT=${PORT}/' /opt/apollo/apollo.service > /etc/systemd/system/apollo.service"
-run "systemctl daemon-reload && systemctl enable --now apollo >/dev/null 2>&1"
+run "sed 's/^Environment=PORT=.*/Environment=PORT=${PORT}/' /opt/liteflix/liteflix.service > /etc/systemd/system/liteflix.service"
+run "systemctl daemon-reload && systemctl enable --now liteflix >/dev/null 2>&1"
 sleep 2
-run "systemctl is-active --quiet apollo" || {
+run "systemctl is-active --quiet liteflix" || {
   warn "Service did not start. Logs:"
-  run "journalctl -u apollo -n 30 --no-pager" || true
-  die "Install finished but Apollo is not running."
+  run "journalctl -u liteflix -n 30 --no-pager" || true
+  die "Install finished but Liteflix is not running."
 }
 ok "running"
 
@@ -282,27 +282,27 @@ ip=$(pct exec "$CTID" -- hostname -I 2>/dev/null | awk '{print $1}' | tr -d '\r'
 
 step "Done"
 cat <<DONE
-  Apollo      ${BOLD}${GREEN}http://${ip}:${PORT}${RESET}
+  Liteflix      ${BOLD}${GREEN}http://${ip}:${PORT}${RESET}
   Container   ${CTID} (${CT_HOSTNAME})
 
   Sign in with your Jellyfin account. The first admin who signs in gets the
   dashboard at /admin.
 
   ${DIM}Config lives in the container:${RESET}
-    /opt/apollo/.env                  Jellyfin address baked in at build time
-    /opt/apollo/apollo.runtime.json   Jellyseerr address, editable in the dashboard
+    /opt/liteflix/.env                  Jellyfin address baked in at build time
+    /opt/liteflix/liteflix.runtime.json   Jellyseerr address, editable in the dashboard
 
   ${DIM}Manage:${RESET}
     pct enter ${CTID}
-    systemctl status apollo
-    journalctl -u apollo -f
+    systemctl status liteflix
+    journalctl -u liteflix -f
 
   ${DIM}Update:${RESET}
-    pct exec ${CTID} -- /opt/apollo/scripts/update.sh
+    pct exec ${CTID} -- /opt/liteflix/scripts/update.sh
 DONE
 
 if [[ "$JELLYFIN_URL" =~ ^http:// ]]; then
   printf '\n'
-  warn "Jellyfin is plain HTTP. Serving Apollo over HTTPS later will break it —"
+  warn "Jellyfin is plain HTTP. Serving Liteflix over HTTPS later will break it —"
   warn "browsers block mixed content. See docs/proxmox-lxc.md."
 fi

@@ -1,7 +1,7 @@
 /**
  * What the browser tab is called.
  *
- * Every screen in this app was called "Apollo". Three tabs open, the history
+ * Every screen in this app was called "Liteflix". Three tabs open, the history
  * menu, the back button's long-press list, the Android task switcher and the
  * bookmark it saves — all of them said the same word, which makes each of them
  * useless for telling one screen from another.
@@ -11,7 +11,7 @@
  * worth keeping is the part that differs.
  */
 
-export const APP_NAME = 'LiteFlix'
+export const APP_NAME = 'Liteflix'
 
 /** Between the subject and the app name. Not a dash: titles contain dashes. */
 const SEPARATOR = ' · '
@@ -27,7 +27,7 @@ const MAX_LENGTH = 120
  * The title for a screen, given what it is showing.
  *
  * Parts are ordered most-specific first, so an episode reads
- * `The Chosen Future · Gundam SEED Destiny · Apollo`. Empty and missing parts
+ * `The Chosen Future · Gundam SEED Destiny · Liteflix`. Empty and missing parts
  * drop out rather than leaving a stray separator, which is what lets a caller
  * pass a value that is still loading without branching on it.
  */

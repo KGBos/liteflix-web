@@ -131,7 +131,7 @@ export default function App() {
   useBandwidthWarmup(api, Boolean(session))
 
   /*
-    The query cache, kept across reloads so opening Apollo shows shelves and
+    The query cache, kept across reloads so opening Liteflix shows shelves and
     then refreshes them, rather than showing nothing until the server answers.
     Which queries are worth keeping — and which are dangerous to — is decided
     in `queryPersistence.ts`.

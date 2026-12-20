@@ -1160,7 +1160,7 @@ export function Player() {
   /*
     Turn on the subtitles this viewer asked for, unless the detail page already
     chose a track. Which one — and whether any — is `pickSubtitleTrack`, which
-    knows about languages, forced tracks and the formats Apollo can actually
+    knows about languages, forced tracks and the formats Liteflix can actually
     draw.
   */
   /*
@@ -2122,7 +2122,7 @@ export function Player() {
                           active={(burnedSubIndex ?? textTrackIndex) === s.index}
                           onClick={() => {
                             /*
-                              Anything Apollo can draw itself swaps client-side
+                              Anything Liteflix can draw itself swaps client-side
                               with no reload. What is left goes back to the
                               server: VOBSUB always, and a PGS track out of a
                               file too big to extract in reasonable time —

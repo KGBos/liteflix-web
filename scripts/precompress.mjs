@@ -7,7 +7,7 @@
  * Part of `npm run build`, so a release artifact cannot be cut without them —
  * which is the whole point of doing it here rather than in a proxy config
  * somebody has to remember. The server picks a variant per request; if one is
- * missing it sends the original, so a failure here degrades to what Apollo
+ * missing it sends the original, so a failure here degrades to what Liteflix
  * did for its first nineteen releases rather than to a broken site.
  *
  * Brotli at quality 11, because this runs once per build and the files are

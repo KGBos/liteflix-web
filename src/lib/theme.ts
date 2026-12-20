@@ -1,7 +1,7 @@
 /**
  * Light and dark.
  *
- * Apollo has only ever been dark. That is right for a room with a film on and
+ * Liteflix has only ever been dark. That is right for a room with a film on and
  * wrong for looking something up at a desk at eleven in the morning, which is
  * most of what a library page is for.
  *
@@ -48,7 +48,7 @@ export function resolveTheme(preference: ThemePreference, systemPrefersLight: bo
   /*
     Dark is the default when the machine says nothing. `prefers-color-scheme`
     reports `light` for a machine with no preference set as well as for one
-    that asked for light, so following it blindly would flip Apollo to light
+    that asked for light, so following it blindly would flip Liteflix to light
     for everyone who never chose anything — a change nobody asked for, on a
     client whose whole look is dark.
   */

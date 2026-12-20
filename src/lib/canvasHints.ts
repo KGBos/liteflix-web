@@ -23,7 +23,7 @@
  *
  * JASSUB does not expose the flag; it is hard-coded in all four of its render
  * paths as of 2.5.14, the current release. What it does expose is `workerUrl`,
- * so Apollo supplies a worker that installs this patch and then loads JASSUB's
+ * so Liteflix supplies a worker that installs this patch and then loads JASSUB's
  * own worker unchanged. Import order is the whole mechanism: ES modules
  * evaluate in the order they are imported, so the patch is in place before any
  * JASSUB code runs.
@@ -50,7 +50,7 @@ export function withoutLowLatency(attrs: unknown): unknown {
   if (!('desynchronized' in attrs)) return attrs
   // Deleted rather than set false, so the browser sees a request that was never
   // made rather than one explicitly declined. Both are honoured; only one is
-  // honest about what Apollo wants, which is the default.
+  // honest about what Liteflix wants, which is the default.
   const { desynchronized: _dropped, ...rest } = attrs as Record<string, unknown>
   return rest
 }

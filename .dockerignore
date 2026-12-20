@@ -3,5 +3,5 @@ dist
 .git
 .env
 .env.local
-apollo.runtime.json
+liteflix.runtime.json
 *.log

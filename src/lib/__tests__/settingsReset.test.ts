@@ -43,7 +43,7 @@ describe('resetSettings', () => {
     resetSettings()
 
     expect(currentSettings()).toEqual(DEFAULT_SETTINGS)
-    expect(store.get('apollo.settings')).toBeUndefined()
+    expect(store.get('liteflix.settings')).toBeUndefined()
   })
 
   /*

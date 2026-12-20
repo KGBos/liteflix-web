@@ -1,4 +1,4 @@
-# Apollo
+# Liteflix
 
 A modern, Netflix-style web client for Jellyfin — full-bleed hero, hover-expand
 cards, a real player, and a complete admin dashboard.
@@ -10,7 +10,7 @@ Built against **Jellyfin 10.11.8**, with endpoints verified against that server'
 own OpenAPI document — which matters, because 10.11 removed the legacy
 `/Users/{userId}/...` routes that older documentation still describes.
 
-![Apollo home screen — a full-bleed hero with Continue Watching below it](docs/screenshots/home.webp)
+![Liteflix home screen — a full-bleed hero with Continue Watching below it](docs/screenshots/home.webp)
 
 ## Screenshots
 
@@ -50,14 +50,14 @@ other label is exactly what the software drew.*
 
 ## Try it without installing anything
 
-**<https://dpilat-dev.github.io/Apollo/>** — the live build, which asks for your
+**<https://dpilat-dev.github.io/Liteflix/>** — the live build, which asks for your
 own server address and talks to it directly from your browser. Nothing is
 proxied through GitHub and no credentials are stored anywhere but your browser.
 
 One hard limitation: the demo is served over HTTPS, so browsers will refuse to
 let it reach a plain-HTTP server. It works if your Jellyfin is behind HTTPS with
 a valid certificate; a bare `http://192.168.x.x:8096` will be blocked, and no
-client-side code can get around that rule. Self-host (below) to use Apollo on a
+client-side code can get around that rule. Self-host (below) to use Liteflix on a
 LAN address.
 
 The demo also has no Jellyseerr integration, since that needs the small Node
@@ -66,7 +66,7 @@ server to proxy around Jellyseerr's missing CORS headers.
 ## Quick start
 
 ```bash
-git clone <your-fork> apollo && cd apollo
+git clone <your-fork> liteflix && cd liteflix
 cp .env.example .env          # point VITE_JELLYFIN_SERVER at your server
 npm install
 npm run dev                   # http://localhost:5173
@@ -91,16 +91,16 @@ different address there, and the choice is stored per browser.
 | Variable | Where | Default | What it does |
 | --- | --- | --- | --- |
 | `VITE_JELLYFIN_SERVER` | `.env`, **build time** | empty | Prefills the sign-in form. Baked into the bundle, so changing it needs a rebuild. Anyone can still type a different address at sign-in. |
-| `VITE_JELLYSEERR_TARGET` | `.env`, build time | empty | Only seeds the Jellyseerr address on first run. After that `apollo.runtime.json` wins. |
+| `VITE_JELLYSEERR_TARGET` | `.env`, build time | empty | Only seeds the Jellyseerr address on first run. After that `liteflix.runtime.json` wins. |
 | `PORT` | server, runtime | `4173` | Port the Node server listens on. |
-| `APOLLO_CONFIG` | server, runtime | `./apollo.runtime.json` | Where the runtime config is written. Point at a mounted volume in a container. |
-| `APOLLO_DIST` | server, runtime | `./dist` | Where the built files are. |
+| `LITEFLIX_CONFIG` | server, runtime | `./liteflix.runtime.json` | Where the runtime config is written. Point at a mounted volume in a container. |
+| `LITEFLIX_DIST` | server, runtime | `./dist` | Where the built files are. |
 
 `VITE_*` are read by Vite at **build** time; the rest are read by the server at
 **run** time. That distinction matters: changing `VITE_JELLYFIN_SERVER` requires
 `npm run build`, while `PORT` only needs a restart.
 
-The Jellyseerr address is the exception — it lives in `apollo.runtime.json` and
+The Jellyseerr address is the exception — it lives in `liteflix.runtime.json` and
 is editable from Dashboard → Connections without touching either.
 
 ## Deploying
@@ -111,7 +111,7 @@ is editable from Dashboard → Connections without touching either.
 docker compose up -d --build
 ```
 
-The named volume keeps `apollo.runtime.json` — and therefore the Jellyseerr
+The named volume keeps `liteflix.runtime.json` — and therefore the Jellyseerr
 address — across rebuilds.
 
 #### Proxmox: one command
@@ -119,12 +119,12 @@ address — across rebuilds.
 On the **Proxmox host**:
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/DPilat-Dev/Apollo/main/scripts/proxmox-install.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/DPilat-Dev/Liteflix/main/scripts/proxmox-install.sh)"
 ```
 
 It prompts for everything — container ID, resources, storage, network, and your
 Jellyfin address — with a default for each. It creates an unprivileged Debian
-container, installs Node, builds Apollo, and starts it under systemd.
+container, installs Node, builds Liteflix, and starts it under systemd.
 
 Non-interactive:
 
@@ -139,19 +139,19 @@ Manual steps, if you'd rather do it yourself:
 ### LXC or VM, no Docker
 
 ```bash
-adduser --system --group apollo
-git clone <your-fork> /opt/apollo && cd /opt/apollo
+adduser --system --group liteflix
+git clone <your-fork> /opt/liteflix && cd /opt/liteflix
 npm ci && npm run build
-chown -R apollo:apollo /opt/apollo
-git config --global --add safe.directory /opt/apollo
-cp apollo.service /etc/systemd/system/
-systemctl enable --now apollo
+chown -R liteflix:liteflix /opt/liteflix
+git config --global --add safe.directory /opt/liteflix
+cp liteflix.service /etc/systemd/system/
+systemctl enable --now liteflix
 ```
 
 Updating afterwards is one command, run as root:
 
 ```bash
-/opt/apollo/scripts/update.sh
+/opt/liteflix/scripts/update.sh
 ```
 
 It moves to the **latest release tag**, not to the tip of `main`. A server people
@@ -159,19 +159,19 @@ actually watch things on should not follow every commit — that includes work i
 progress, and anything pushed between a bug being introduced and being noticed.
 
 ```bash
-/opt/apollo/scripts/update.sh              # latest release
-/opt/apollo/scripts/update.sh --edge       # current main, unreleased
-/opt/apollo/scripts/update.sh --ref v1.0.0 # pin to a version, or roll back
-/opt/apollo/scripts/update.sh --force      # rebuild even if nothing changed
+/opt/liteflix/scripts/update.sh              # latest release
+/opt/liteflix/scripts/update.sh --edge       # current main, unreleased
+/opt/liteflix/scripts/update.sh --ref v1.0.0 # pin to a version, or roll back
+/opt/liteflix/scripts/update.sh --force      # rebuild even if nothing changed
 ```
 
 Running it when the server is already on the target version does nothing, rather
 than rebuilding and bouncing the service under whoever is watching. `.env` and
-`apollo.runtime.json` are untracked, so they survive every path through this.
+`liteflix.runtime.json` are untracked, so they survive every path through this.
 
 ### Secure contexts
 
-Several browser APIs exist only on HTTPS or `localhost`. Apollo avoids them, but
+Several browser APIs exist only on HTTPS or `localhost`. Liteflix avoids them, but
 it is worth knowing why: `crypto.randomUUID` — used to label this browser in
 Jellyfin's device list — is undefined when a page is served over plain HTTP on a
 LAN address. It is called while building the `Authorization` header, so it threw
@@ -188,14 +188,14 @@ context. Test on a real LAN address before deploying.
 
 ### Mixed content — read this before putting it behind HTTPS
 
-The browser talks to Jellyfin **directly**. If Apollo is served over HTTPS and
+The browser talks to Jellyfin **directly**. If Liteflix is served over HTTPS and
 `VITE_JELLYFIN_SERVER` is a plain `http://` LAN address, browsers block every
 request as mixed content and the app appears completely broken.
 
 Pick one:
 
-- Point Apollo at an HTTPS Jellyfin address (`https://jellyfin.example.com`)
-- Serve Apollo over plain HTTP on the LAN
+- Point Liteflix at an HTTPS Jellyfin address (`https://jellyfin.example.com`)
+- Serve Liteflix over plain HTTP on the LAN
 - Put both behind the same reverse proxy and origin
 
 This bites the moment you add a public hostname, and the symptom — everything
@@ -204,7 +204,7 @@ failing at once, with CORS-looking console errors — does not obviously say
 
 ## Licence
 
-Apollo is MIT. It ships one copyleft dependency — the libass WebAssembly build
+Liteflix is MIT. It ships one copyleft dependency — the libass WebAssembly build
 that draws ASS subtitles — and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 says what that means and how to drop it.
 
@@ -464,8 +464,8 @@ person, so their own quota and approval rules apply.
 
 Jellyseerr sends **no CORS headers** and answers preflight with `405`, so a
 browser cannot call it cross-origin — that's enforced by the browser, not
-something a client can code around. Apollo therefore calls `/jellyseerr/...` on
-its **own origin**, and whatever serves Apollo forwards it.
+something a client can code around. Liteflix therefore calls `/jellyseerr/...` on
+its **own origin**, and whatever serves Liteflix forwards it.
 
 `npm run dev` handles this already (`vite.config.ts`, target from
 `VITE_JELLYSEERR_TARGET`). A production build is static files, so add the rule
@@ -490,7 +490,7 @@ Each person signs in as themselves; no shared API key exists anywhere in the
 client. Jellyseerr's `/api/v1/auth/jellyfin` takes a username and password and
 calls Jellyfin's own login — reading its source, there is **no path for reusing
 an existing Jellyfin access token** — so the password is entered once under
-Settings → Jellyseerr. Apollo never stores it: the reply is a `connect.sid`
+Settings → Jellyseerr. Liteflix never stores it: the reply is a `connect.sid`
 session cookie held by the browser, which works because the proxy makes
 Jellyseerr same-origin.
 
@@ -501,7 +501,7 @@ the key somewhere any of them can read it.
 ### Changing the address
 
 Dashboard → Connections holds the Jellyseerr address, and saving it takes effect
-immediately — no restart. It is stored in `apollo.runtime.json` beside the app
+immediately — no restart. It is stored in `liteflix.runtime.json` beside the app
 and read by the proxy per request.
 
 Writing it requires Jellyfin administrator rights, and the server does not take
@@ -526,9 +526,9 @@ there and the address simply stops being editable.
 
 ### Signing in, per user
 
-Signing in to Apollo signs you in to Jellyseerr as **yourself**, using the same
+Signing in to Liteflix signs you in to Jellyseerr as **yourself**, using the same
 credentials — which works because the accounts are linked to the same Jellyfin
-server. It happens while the password is still in memory during login; Apollo
+server. It happens while the password is still in memory during login; Liteflix
 stores only the Jellyfin token, and Jellyseerr replies with its own session
 cookie.
 
@@ -550,13 +550,13 @@ Two things make it actually work, both of which it lacked at first:
 ### Why requests can't land on the wrong account
 
 Jellyseerr's session is a cookie, so it belongs to the **browser**, not to the
-Apollo account. Left alone that means one person connecting on a shared device
+Liteflix account. Left alone that means one person connecting on a shared device
 — or simply signing out so somebody else can sign in — would leave the next
 person filing requests under the first person's name and quota.
 
 Three things prevent it:
 
-1. Signing out of Apollo also signs out of Jellyseerr.
+1. Signing out of Liteflix also signs out of Jellyseerr.
 2. Signing in signs *out* of Jellyseerr first, so a failed sign-in cannot leave
    the previous person's session live.
 3. Every session read compares the `jellyfinUserId` on Jellyseerr's `/auth/me`
@@ -584,7 +584,7 @@ same problem by proxying through the Jellyfin server itself — its routes live 
 attach `X-Api-Key` plus an `X-API-User` resolved from the authenticated user
 server-side. That is a good design and needs no reverse-proxy change, but it
 requires installing the plugin. This build takes the proxy route instead so
-Apollo stays self-contained.
+Liteflix stays self-contained.
 
 ## Settings and admin
 
@@ -782,7 +782,7 @@ blurs, outlines, per-line fonts and colours. Worse, the conversion drops the
 measured against is not even knowable client-side.
 
 So for those two formats — and only those two; SubRip is fine as it is, and
-image tracks are burned in by the server — Apollo fetches the file itself from
+image tracks are burned in by the server — Liteflix fetches the file itself from
 `/Videos/{id}/{source}/Subtitles/{index}/0/Stream.ass` and renders it with
 [libass](https://github.com/libass/libass), compiled to WebAssembly by
 [JASSUB](https://github.com/ThaUnknown/jassub), onto a canvas over the video.

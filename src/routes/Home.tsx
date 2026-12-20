@@ -138,7 +138,7 @@ export function Home() {
     have to run in the same order whichever of these comes back.
 
     Asked about `libraries` and not about the raw answer, which is not the same
-    list: Apollo has no live-TV surface, so a guide is filtered out of the rows
+    list: Liteflix has no live-TV surface, so a guide is filtered out of the rows
     below and has to be filtered out of this question too. Otherwise an account
     holding nothing but Live TV is `ready`, and gets exactly the blank hero this
     exists to prevent.
@@ -176,7 +176,7 @@ export function Home() {
                   TV guide, which lands here for the same reason. */}
               {isAdmin
                 ? 'This server has no libraries of films or shows yet. Point one at a folder and this page fills itself in.'
-                : 'This account has not been given access to any films or shows. Whoever runs the server can grant it — until then there is nothing for Apollo to show.'}
+                : 'This account has not been given access to any films or shows. Whoever runs the server can grant it — until then there is nothing for Liteflix to show.'}
             </p>
             {isAdmin && (
               <Link

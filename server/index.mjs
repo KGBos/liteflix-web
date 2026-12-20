@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Serves the built LiteFlix/Apollo app, proxies /jf/* to the internal Jellyfin
+ * Serves the built Liteflix/Liteflix app, proxies /jf/* to the internal Jellyfin
  * server with login rate limiting and hardening headers, and forwards
  * /jellyseerr to the configured Seerr instance.
  */
@@ -12,7 +12,7 @@ import { handleConfigRequest, proxyJellyseerr, readConfig } from './runtime.mjs'
 import { wantsSpaFallback, contentTypeFor, pickVariant } from './static.mjs'
 
 const PORT = Number(process.env.PORT ?? 4173)
-const DIST = process.env.APOLLO_DIST ?? path.resolve(process.cwd(), 'dist')
+const DIST = process.env.LITEFLIX_DIST ?? path.resolve(process.cwd(), 'dist')
 const JELLYFIN_TARGET = (process.env.JELLYFIN_TARGET ?? 'http://DUMB:8096').replace(/\/+$/, '')
 
 // Sliding-window per-IP rate limit for login attempts.
@@ -170,7 +170,7 @@ function serveStatic(req, res) {
 server.listen(PORT, () => {
   void readConfig().then((c) =>
     console.log(
-      `LiteFlix/Apollo on http://localhost:${PORT}\n` +
+      `Liteflix/Liteflix on http://localhost:${PORT}\n` +
         `  serving    ${DIST}\n` +
         `  Jellyfin   -> ${JELLYFIN_TARGET}\n` +
         `  Jellyseerr -> ${c.jellyseerrTarget || '(not configured)'}`,

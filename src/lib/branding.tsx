@@ -7,7 +7,7 @@ export interface Branding {
   SplashscreenEnabled?: boolean
 }
 
-const STYLE_ID = 'apollo-server-css'
+const STYLE_ID = 'liteflix-server-css'
 
 /**
  * Branding is readable without a token, so the login screen can show the

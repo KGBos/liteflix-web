@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (forgetProfile && session) forgetSignIn(session.server, session.userId)
       clearSession()
       purgeDeviceState()
-      // The storage purge takes apollo.settings with it, but settings.ts holds
+      // The storage purge takes liteflix.settings with it, but settings.ts holds
       // a snapshot in module scope that outlives it — without this the next
       // person inherits the last one's subtitle size until a reload.
       resetSettings()

@@ -146,7 +146,7 @@ function JellyseerrConnection() {
             </>
           ) : (
             <Warning>
-              This build is being served by something that doesn't provide Apollo's config
+              This build is being served by something that doesn't provide Liteflix's config
               endpoint, so the address can only be changed where that server is configured. Run{' '}
               <code className="text-amber-100">npm run serve</code> to make it editable here.
             </Warning>

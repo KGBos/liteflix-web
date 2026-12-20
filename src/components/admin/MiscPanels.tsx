@@ -66,7 +66,7 @@ export function BrandingPanel() {
 
           <Section
             title="Custom CSS"
-            hint="Injected into the page. Apollo applies this on every screen, not only sign-in."
+            hint="Injected into the page. Liteflix applies this on every screen, not only sign-in."
           >
             <TextArea
               label="CSS"
@@ -130,7 +130,7 @@ export function PluginsPanel() {
  * A plugin used to be a name, a version and an uninstall button. Two things
  * were missing: what the status means — seven of the twelve plugins on the
  * server this was built against are installed and not running — and the
- * settings, which until now meant leaving Apollo for Jellyfin's own dashboard.
+ * settings, which until now meant leaving Liteflix for Jellyfin's own dashboard.
  */
 function InstalledPlugins() {
   const plugins = usePlugins()

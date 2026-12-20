@@ -12,7 +12,7 @@ import { signIn, signOut } from './jellyseerr'
  * who is in fact signed in.
  */
 
-const ERROR_KEY = 'apollo.seerrAutoConnectError'
+const ERROR_KEY = 'liteflix.seerrAutoConnectError'
 let inFlight: Promise<void> | null = null
 
 /**

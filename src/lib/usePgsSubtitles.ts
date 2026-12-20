@@ -11,7 +11,7 @@ import { PGS_PREPARING_AFTER_MS } from './pgsLoading'
  * genuinely drawing. The difference is what happens when it is false. For ASS
  * there is a WebVTT conversion to fall back to; for PGS there is nothing —
  * a picture cannot become a `<track>` — so the caller falls back to asking the
- * server to burn it in, which is exactly what Apollo did for every PGS track
+ * server to burn it in, which is exactly what Liteflix did for every PGS track
  * before this existed.
  */
 export function usePgsSubtitles({
@@ -70,7 +70,7 @@ export function usePgsSubtitles({
     let canvas: HTMLCanvasElement | null = null
 
     /*
-      The fetch is Apollo's now, not libpgs's.
+      The fetch is Liteflix's now, not libpgs's.
 
       Buried inside the renderer there was no way to wait sensibly for it: one
       timeout covered a worker starting and a several-megabyte download and a
@@ -130,7 +130,7 @@ export function usePgsSubtitles({
 
     start()
       .catch((err) => {
-        console.warn('[apollo] could not draw PGS subtitles here', err)
+        console.warn('[liteflix] could not draw PGS subtitles here', err)
         canvas?.remove()
         // Only after failing: the player then asks the server to burn this
         // track in, which is slow but always works.

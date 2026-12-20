@@ -59,9 +59,9 @@ jobs:
           # runner, and a tarball carrying the runner's uid makes the files
           # land owned by a user that does not exist on the target — or fails
           # outright where root cannot chown, as in a user namespace.
-          tar --owner=0 --group=0 --numeric-owner -czf "apollo-dist-${tag}.tar.gz" dist
-          sha256sum "apollo-dist-${tag}.tar.gz" > "apollo-dist-${tag}.tar.gz.sha256"
-          ls -la apollo-dist-*
+          tar --owner=0 --group=0 --numeric-owner -czf "liteflix-dist-${tag}.tar.gz" dist
+          sha256sum "liteflix-dist-${tag}.tar.gz" > "liteflix-dist-${tag}.tar.gz.sha256"
+          ls -la liteflix-dist-*
 
       - name: Attach it to the release
         env:
@@ -69,6 +69,6 @@ jobs:
         run: |
           tag='${{ github.event.release.tag_name || inputs.tag }}'
           gh release upload "$tag" \
-            "apollo-dist-${tag}.tar.gz" \
-            "apollo-dist-${tag}.tar.gz.sha256" \
+            "liteflix-dist-${tag}.tar.gz" \
+            "liteflix-dist-${tag}.tar.gz.sha256" \
             --clobber

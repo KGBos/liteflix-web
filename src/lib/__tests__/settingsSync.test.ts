@@ -129,7 +129,7 @@ describe('sharing the bag with other clients', () => {
     // Reading this record on a real server returns jellyfin-web's own entries
     // — chromecastVersion, skipForwardLength, dashboardTheme — alongside ours,
     // despite the `client` parameter. A key called `settings` would collide.
-    expect(SETTINGS_BAG_KEY).toBe('apollo.settings')
+    expect(SETTINGS_BAG_KEY).toBe('liteflix.settings')
     expect(SETTINGS_BAG_KEY).toContain('.')
   })
 

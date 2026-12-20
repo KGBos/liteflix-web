@@ -289,7 +289,7 @@ describe('scaleAssFontSizes', () => {
     /*
       Multiplying by one is not the same as leaving the file alone: a size
       written 20.0 comes back 20, and a file the default setting quietly
-      rewrites is a file whose author's formatting Apollo does not respect.
+      rewrites is a file whose author's formatting Liteflix does not respect.
       The short circuit is what makes the common case genuinely a no-op.
     */
     const decimals = `[V4+ Styles]

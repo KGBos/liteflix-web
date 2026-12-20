@@ -1,6 +1,6 @@
 import { lazy, type ComponentType } from 'react'
 
-const RELOAD_KEY = 'apollo.chunkReload'
+const RELOAD_KEY = 'liteflix.chunkReload'
 
 // Private browsing can make sessionStorage throw on access, and losing the
 // guard is not worth losing the recovery.

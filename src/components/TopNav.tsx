@@ -203,10 +203,10 @@ export function TopNav() {
           )}
         </div>
 
-        <Link to="/" className="shrink-0" aria-label="LiteFlix">
+        <Link to="/" className="shrink-0" aria-label="Liteflix">
           <img
             src="/liteflix-logo.svg"
-            alt="LiteFlix"
+            alt="Liteflix"
             className="block h-7 w-auto sm:h-8"
           />
         </Link>

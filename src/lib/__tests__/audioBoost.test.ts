@@ -195,22 +195,22 @@ describe('formatLevel', () => {
 })
 
 describe('sourceSafety', () => {
-  const origin = 'https://apollo.example'
+  const origin = 'https://liteflix.example'
 
   it('trusts a Media Source blob, which the page fed itself', () => {
-    expect(sourceSafety('blob:https://apollo.example/9f2c', origin)).toBe('safe')
+    expect(sourceSafety('blob:https://liteflix.example/9f2c', origin)).toBe('safe')
     expect(sourceSafety('blob:https://jellyfin.example/9f2c', origin)).toBe('safe')
   })
 
   it('trusts a same-origin file however it is written', () => {
-    expect(sourceSafety('https://apollo.example/Videos/1/stream.mkv', origin)).toBe('safe')
+    expect(sourceSafety('https://liteflix.example/Videos/1/stream.mkv', origin)).toBe('safe')
     expect(sourceSafety('/Videos/1/stream.mkv', origin)).toBe('safe')
   })
 
   it('will not vouch for another origin, port or scheme', () => {
     expect(sourceSafety('https://jellyfin.example/Videos/1/stream.mkv', origin)).toBe('unknown')
-    expect(sourceSafety('https://apollo.example:8096/stream.mkv', origin)).toBe('unknown')
-    expect(sourceSafety('http://apollo.example/stream.mkv', origin)).toBe('unknown')
+    expect(sourceSafety('https://liteflix.example:8096/stream.mkv', origin)).toBe('unknown')
+    expect(sourceSafety('http://liteflix.example/stream.mkv', origin)).toBe('unknown')
   })
 
   it('will not vouch for a missing or unparseable source', () => {
@@ -231,7 +231,7 @@ describe('sourceSafety', () => {
   })
 
   it('reads the origin from the page it is given, not from the environment', () => {
-    expect(sourceSafety('https://apollo.example/a.mkv', 'https://other.example')).toBe('unknown')
+    expect(sourceSafety('https://liteflix.example/a.mkv', 'https://other.example')).toBe('unknown')
     expect(sourceSafety('https://other.example/a.mkv', 'https://other.example')).toBe('safe')
   })
 })

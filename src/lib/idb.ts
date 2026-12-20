@@ -10,7 +10,7 @@
  * whole origin, is synchronous, and blocks the main thread for every write.
  */
 
-const DB_NAME = 'apollo'
+const DB_NAME = 'liteflix'
 const STORE = 'cache'
 const DB_VERSION = 1
 

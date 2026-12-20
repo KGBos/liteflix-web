@@ -26,7 +26,7 @@ import type { UserDto } from '@jellyfin/sdk/lib/generated-client/models'
  * avatars come back from /Users/Public to anyone who asks the server.
  */
 
-const KEY = 'apollo.accounts'
+const KEY = 'liteflix.accounts'
 
 export interface StoredAccount {
   server: string
@@ -57,15 +57,15 @@ export interface Profile {
 export const MAX_REMEMBERED = 8
 
 /**
- * Storage that survives a switch. Everything else under `apollo.` goes.
+ * Storage that survives a switch. Everything else under `liteflix.` goes.
  *
  * The device id belongs to the browser rather than to a person — Jellyfin ties
  * its "devices" list to it, and rotating it on every switch would litter the
  * dashboard with phantom devices. The account list is the feature itself.
  */
-export const KEPT_KEYS: readonly string[] = ['apollo.deviceId', KEY]
+export const KEPT_KEYS: readonly string[] = ['liteflix.deviceId', KEY]
 
-const PREFIX = 'apollo.'
+const PREFIX = 'liteflix.'
 
 /**
  * Same address, written differently. A session saved before a trailing slash
@@ -240,7 +240,7 @@ export function accountsToOffer(input: {
 /**
  * Which storage keys belong to the person leaving.
  *
- * Deny by default: everything Apollo owns is purged unless it is explicitly
+ * Deny by default: everything Liteflix owns is purged unless it is explicitly
  * kept. The alternative — listing what to purge — fails silently the first
  * time someone adds a key and forgets to update this, and the failure mode is
  * one person's Continue Watching showing up in front of another.

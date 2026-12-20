@@ -4,7 +4,7 @@
  * Everything goes to `/jellyseerr/...` on our own origin, never to Jellyseerr
  * directly: it sends no CORS headers and answers preflight with 405, so a
  * cross-origin call is blocked by the browser before it is even sent. Whatever
- * serves Apollo forwards that path (Vite in dev, your reverse proxy in prod).
+ * serves Liteflix forwards that path (Vite in dev, your reverse proxy in prod).
  *
  * Being same-origin also means Jellyseerr's `connect.sid` cookie just works, so
  * each person authenticates as themselves and no admin API key touches the
@@ -102,7 +102,7 @@ const bareId = (value?: string | null) =>
  * Whether a Jellyseerr session actually belongs to the person signed in here.
  *
  * This matters because the session lives in a cookie, which is per *browser*,
- * not per Apollo user. Without this check, one person connecting and then
+ * not per Liteflix user. Without this check, one person connecting and then
  * handing the device over — or simply signing out and letting someone else
  * sign in — would leave the next person filing requests under the first
  * person's account, against their quota.
@@ -135,7 +135,7 @@ export class JellyseerrError extends Error {
 export class JellyseerrUnreachable extends JellyseerrError {
   constructor() {
     super(
-      'Jellyseerr is not reachable through this app. The /jellyseerr path needs to be forwarded by whatever serves Apollo.',
+      'Jellyseerr is not reachable through this app. The /jellyseerr path needs to be forwarded by whatever serves Liteflix.',
       0,
     )
   }
@@ -159,7 +159,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new JellyseerrUnreachable()
   }
 
-  // A proxy that isn't configured returns Apollo's own index.html, not JSON.
+  // A proxy that isn't configured returns Liteflix's own index.html, not JSON.
   const contentType = res.headers.get('content-type') ?? ''
   if (res.ok && !contentType.includes('application/json')) {
     throw new JellyseerrUnreachable()
@@ -248,7 +248,7 @@ export interface RuntimeConfig {
 
 /** Served by our own dev/production server, not by Jellyseerr. */
 export async function runtimeConfig(): Promise<RuntimeConfig> {
-  const res = await fetch('/__apollo/config', { headers: { Accept: 'application/json' } })
+  const res = await fetch('/__liteflix/config', { headers: { Accept: 'application/json' } })
   if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) {
     throw new JellyseerrUnreachable()
   }
@@ -264,7 +264,7 @@ export async function saveRuntimeConfig(
   config: Partial<RuntimeConfig>,
   auth: { server: string; token: string },
 ): Promise<RuntimeConfig> {
-  const res = await fetch('/__apollo/config', {
+  const res = await fetch('/__liteflix/config', {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',

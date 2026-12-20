@@ -4,7 +4,7 @@ import type { SubtitleChoice } from './subtitleMemory'
 /**
  * Choosing a subtitle track without being asked every time.
  *
- * Apollo had one switch — "turn subtitles on by default" — which picked
+ * Liteflix had one switch — "turn subtitles on by default" — which picked
  * whichever track the file had marked as its default, or failing that the
  * first one. For a library where most files carry two or three languages that
  * is a coin toss, and the answer is usually wrong: the point of turning
@@ -88,7 +88,7 @@ export function languagesMatch(a: string | null | undefined, b: string | null | 
   return Boolean(x) && x === y
 }
 
-/** A track Apollo can put on screen without asking the server to re-encode. */
+/** A track Liteflix can put on screen without asking the server to re-encode. */
 function playable(track: SubtitleTrack): boolean {
   // `pgsUrl` matters here: the auto-selection used to test `url` alone, so a
   // file whose only English subtitles were PGS got none at all — silently,

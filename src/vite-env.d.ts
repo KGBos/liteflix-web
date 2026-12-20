@@ -8,4 +8,4 @@
  * such identifier at all. Reading it through a `typeof` guard is what keeps
  * that case from becoming `Version="undefined"` on the wire.
  */
-declare const __APOLLO_VERSION__: string | undefined
+declare const __LITEFLIX_VERSION__: string | undefined

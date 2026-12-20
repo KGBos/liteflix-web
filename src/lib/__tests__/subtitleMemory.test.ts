@@ -161,11 +161,11 @@ describe('eviction', () => {
 describe('leaving the device', () => {
   it('goes when the account does', () => {
     /*
-      `keysToPurgeOnSwitch` is deny-by-default over the `apollo.` prefix, which
+      `keysToPurgeOnSwitch` is deny-by-default over the `liteflix.` prefix, which
       is the only reason this module does not have to remember to clean up
       after itself. A key named outside that prefix would survive a sign-out
       and tell the next person what the last one watched with.
     */
-    expect(keysToPurgeOnSwitch(['apollo.subtitleChoice'])).toEqual(['apollo.subtitleChoice'])
+    expect(keysToPurgeOnSwitch(['liteflix.subtitleChoice'])).toEqual(['liteflix.subtitleChoice'])
   })
 })
