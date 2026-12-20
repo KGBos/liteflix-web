@@ -65,7 +65,7 @@ beforeAll(async () => {
       return
     }
     if (req.url === '/Users/Me' && auth.includes('Token="redirect-token"')) {
-      res.writeHead(302, { Location: 'http://127.0.0.1:9/evil' })
+      res.writeHead(302, { Location: `${attackerUrl}/Users/Me` })
       res.end()
       return
     }

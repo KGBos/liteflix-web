@@ -251,7 +251,9 @@ export interface RuntimeConfig extends PublicRuntimeConfig {
 }
 
 /** Served by our own dev/production server, not by Jellyseerr. */
-export async function runtimeConfig(auth?: { token?: string }): Promise<RuntimeConfig> {
+export async function runtimeConfig(auth?: {
+  token?: string
+}): Promise<RuntimeConfig | PublicRuntimeConfig> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (auth?.token) {
     headers['X-Jellyfin-Token'] = auth.token
