@@ -24,7 +24,7 @@ const ASSETS = `${VERSION}-assets`
 const KEEP = new Set([SHELL, ASSETS])
 
 const isPage = (response) =>
-  response.ok && response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'text/html'
+  response.ok && !response.redirected && response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'text/html'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -66,9 +66,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url)
 
-  // Only ever handle this origin. The Jellyfin server is somewhere else and
-  // its responses are not ours to store.
-  if (url.origin !== self.location.origin) return
+  // The proxy shares our origin. Its pages and assets belong to other apps.
+  if (url.origin !== self.location.origin || /^\/(jf(?:\/|$)|jellyseerr|__liteflix)/.test(url.pathname)) return
 
   if (request.mode === 'navigate') {
     event.respondWith(
@@ -83,7 +82,7 @@ self.addEventListener('fetch', (event) => {
         } catch {
           // Offline: the last known document is better than a browser error,
           // and its chunks are in the asset cache alongside it.
-          const cached = await caches.match('shell')
+          const cached = await (await caches.open(SHELL)).match('shell')
           return cached ?? Response.error()
         }
       })(),

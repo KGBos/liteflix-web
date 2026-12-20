@@ -126,6 +126,13 @@ fi
 [[ "$JELLYFIN_URL" =~ ^https?:// ]] \
   || die "Jellyfin address must start with http:// or https:// — got '${JELLYFIN_URL}'"
 
+if [[ -n "${JELLYSEERR_URL:-}" && ! "$JELLYSEERR_URL" =~ ^https?:// ]]; then
+  die "Jellyseerr address must start with http:// or https://"
+fi
+for address in "$JELLYFIN_URL" "$JELLYSEERR_URL"; do
+  [[ "$address" != *$'\n'* && "$address" != *$'\r'* ]] || die "Addresses must fit on one line."
+done
+
 # Catch a typo now rather than after a five-minute build.
 info "checking ${JELLYFIN_URL} …"
 if curl -fsS -m 8 -o /dev/null "${JELLYFIN_URL%/}/System/Info/Public" 2>/dev/null; then
@@ -137,9 +144,6 @@ else
     read -r -p "  Continue anyway? [y/N]: " cont || true
     [[ "${cont,,}" =~ ^y ]] || die "Stopped. Re-run with the correct address."
   fi
-fi
-if [[ -n "${JELLYSEERR_URL:-}" && ! "$JELLYSEERR_URL" =~ ^https?:// ]]; then
-  die "Jellyseerr address must start with http:// or https://"
 fi
 
 # ------------------------------------------------------------------ confirm
@@ -224,7 +228,7 @@ run "adduser --system --group --home /opt/liteflix liteflix >/dev/null 2>&1 || t
 # Clone whole, then resolve — `--branch` cannot take "whatever the newest
 # release is", and landing on main would leave the box ahead of every release
 # so the first update.sh run would move it *backwards*.
-run "git clone -q '${REPO}' /opt/liteflix"
+pct exec "$CTID" -- git clone -q -- "$REPO" /opt/liteflix
 if [[ -z "${REF:-}" ]]; then
   REF=$(run "cd /opt/liteflix && git tag --list 'v*' --sort=-v:refname | head -n 1" | tr -d '\r')
   [[ -n "$REF" ]] || die "No release tags found in ${REPO}. Re-run and name a branch."
@@ -232,16 +236,22 @@ fi
 # A fresh clone only creates a local branch for the default one, so a branch
 # name that is not it resolves solely as origin/<name>. Try both, and check out
 # the commit rather than the name so either spelling lands the same way.
-TARGET=$(run "cd /opt/liteflix && git rev-parse --verify --quiet '${REF}^{commit}' || git rev-parse --verify --quiet 'origin/${REF}^{commit}' || true" | tr -d '\r')
-[[ -n "$TARGET" ]] || die "No such tag or branch in ${REPO}: ${REF}"
-run "cd /opt/liteflix && git -c advice.detachedHead=false checkout --quiet --detach '${TARGET}'"
+resolve_ref() {
+  pct exec "$CTID" -- git -C /opt/liteflix rev-parse --verify --quiet --end-of-options "$1^{commit}"
+}
+TARGET=$(resolve_ref "$REF" || resolve_ref "origin/$REF") || die "No such tag or branch in ${REPO}: ${REF}"
+pct exec "$CTID" -- git -C /opt/liteflix -c advice.detachedHead=false checkout --quiet --detach "${TARGET%$'\r'}"
 ok "on ${REF}"
 
-# The systemd service reads this address on startup.
-run "printf 'JELLYFIN_TARGET=%s\n' '${JELLYFIN_URL}' > /opt/liteflix/.env"
-if [[ -n "${JELLYSEERR_URL:-}" ]]; then
-  run "printf '{\n  \"jellyseerrTarget\": \"%s\"\n}\n' '${JELLYSEERR_URL}' > /opt/liteflix/liteflix.runtime.json"
-fi
+# The systemd service reads this address on startup. Keep input out of shell code.
+pct exec "$CTID" -- node -e '
+  const { writeFileSync } = require("node:fs")
+  const [jellyfin, jellyseerrTarget] = process.argv.slice(1)
+  writeFileSync("/opt/liteflix/.env", "JELLYFIN_TARGET=" + JSON.stringify(jellyfin) + "\n")
+  if (jellyseerrTarget) {
+    writeFileSync("/opt/liteflix/liteflix.runtime.json", JSON.stringify({ jellyseerrTarget }, null, 2) + "\n")
+  }
+' -- "$JELLYFIN_URL" "$JELLYSEERR_URL"
 
 info "building (this takes a couple of minutes) …"
 run "cd /opt/liteflix && npm ci --silent >/dev/null 2>&1 && npm run build >/dev/null 2>&1"
