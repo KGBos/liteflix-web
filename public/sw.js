@@ -18,9 +18,9 @@
     else          business, and caching them here would fight it.
 */
 
-const VERSION = 'liteflix-v1'
-const SHELL = `${VERSION}-shell`
-const ASSETS = `${VERSION}-assets`
+// The v1 shell could contain a proxied page. Hashed assets are still valid.
+const SHELL = 'liteflix-v2-shell'
+const ASSETS = 'liteflix-v1-assets'
 const KEEP = new Set([SHELL, ASSETS])
 
 const isPage = (response) =>
