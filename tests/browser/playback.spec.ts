@@ -1,0 +1,143 @@
+import { fileURLToPath } from 'node:url'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+
+const origin = 'http://127.0.0.1:4173'
+const watch = '/watch/movie'
+const ticksPerSecond = 10_000_000
+const cue = 'Synthetic subtitle'
+
+function media(name: string) {
+  return fileURLToPath(new URL('./media/' + name, import.meta.url))
+}
+
+async function mockJellyfin(context: BrowserContext, hls = false) {
+  let position = 0
+  let failedSegments = 0
+  let segmentUnavailable = hls
+
+  await context.addInitScript(({ server }) => {
+    localStorage.setItem('liteflix.session', JSON.stringify({
+      server, userId: 'viewer', userName: 'Test Viewer', token: 'fixture-token',
+    }))
+    localStorage.setItem('liteflix.settings', JSON.stringify({ maxBitrate: 120_000_000 }))
+  }, { server: origin + '/jellyfin' })
+  await context.routeWebSocket('**/*', () => {})
+  await context.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== origin) return route.abort()
+    if (!url.pathname.startsWith('/jellyfin/')) return route.continue()
+
+    const path = url.pathname.slice('/jellyfin'.length)
+    if (path === '/Items/movie') {
+      return route.fulfill({ json: {
+        Id: 'movie', Name: 'Synthetic Movie', Type: 'Movie',
+        RunTimeTicks: (hls ? 15 : 45) * ticksPerSecond,
+        UserData: { PlaybackPositionTicks: position },
+      } })
+    }
+    if (path === '/Items/movie/PlaybackInfo') {
+      return route.fulfill({ json: {
+        PlaySessionId: 'playback',
+        MediaSources: [hls ? {
+          Id: 'source', SupportsTranscoding: true, TranscodingSubProtocol: 'hls',
+          TranscodingUrl: '/Videos/movie/stream.m3u8',
+        } : {
+          Id: 'source', Container: 'webm', SupportsDirectPlay: true,
+          MediaStreams: [{
+            Type: 'Subtitle', Codec: 'webvtt', Index: 2,
+            Language: 'eng', DisplayTitle: 'English', IsTextSubtitleStream: true,
+          }],
+        }],
+      } })
+    }
+    if (path === '/Videos/movie/stream.webm') {
+      // Vite serves the checked-in file and handles the browser's byte ranges.
+      const response = await route.fetch({ url: origin + '/tests/browser/media/playback.webm' })
+      return route.fulfill({ response })
+    }
+    if (path === '/Videos/movie/source/Subtitles/2/0/Stream.vtt') {
+      return route.fulfill({
+        contentType: 'text/vtt',
+        body: 'WEBVTT\n\n00:00:00.000 --> 00:00:40.000\n' + cue + '\n',
+      })
+    }
+    if (path === '/Videos/movie/stream.m3u8') {
+      return route.fulfill({ path: media('stream.m3u8'), contentType: 'application/vnd.apple.mpegurl' })
+    }
+    if (/^\/Videos\/movie\/segment[0-2]\.ts$/.test(path)) {
+      if (path.endsWith('/segment1.ts') && segmentUnavailable) {
+        failedSegments += 1
+        return route.abort('internetdisconnected')
+      }
+      return route.fulfill({ path: media(path.split('/').at(-1)!), contentType: 'video/mp2t' })
+    }
+    if (path.startsWith('/Sessions/Playing')) {
+      const report = route.request().postDataJSON()
+      if (report.ItemId === 'movie' && report.PositionTicks > 0) position = report.PositionTicks
+      return route.fulfill({ status: 204 })
+    }
+    return route.fulfill({ status: 404 })
+  })
+
+  return {
+    position: () => position / ticksPerSecond,
+    failedSegments: () => failedSegments,
+    restoreNetwork: () => { segmentUnavailable = false },
+  }
+}
+
+async function presentedFrame(page: Page) {
+  return page.locator('video').evaluate((video: HTMLVideoElement) => new Promise<{
+    time: number
+    frames: number
+  }>(resolve => {
+    video.requestVideoFrameCallback((_, frame) => {
+      resolve({ time: frame.mediaTime, frames: frame.presentedFrames })
+    })
+  }))
+}
+
+test('plays decoded frames, displays subtitles, seeks and resumes in a new tab', async ({ context, page }) => {
+  const jellyfin = await mockJellyfin(context)
+  await page.goto(watch)
+
+  const first = await presentedFrame(page)
+  const next = await presentedFrame(page)
+  expect(next.frames).toBeGreaterThan(first.frames)
+  expect(next.time).toBeGreaterThan(first.time)
+
+  await page.keyboard.press('c')
+  const video = page.locator('video')
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => {
+    const track = element.textTracks[0]
+    return track?.mode === 'showing' && (track.activeCues?.[0] as VTTCue | undefined)?.text
+  })).toBe(cue)
+
+  const beforeSeek = await video.evaluate((element: HTMLVideoElement) => element.currentTime)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(async () => (await presentedFrame(page)).time).toBeGreaterThan(beforeSeek + 8)
+
+  await page.keyboard.press('k')
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(true)
+  const pausedAt = await video.evaluate((element: HTMLVideoElement) => element.currentTime)
+  await expect.poll(jellyfin.position).toBeCloseTo(pausedAt, 1)
+  await page.close()
+
+  const reopened = await context.newPage()
+  await reopened.goto(watch)
+  const resumed = await presentedFrame(reopened)
+  expect(resumed.time).toBeGreaterThan(pausedAt - 0.5)
+  expect(resumed.time).toBeLessThan(pausedAt + 2)
+  expect((await presentedFrame(reopened)).time).toBeGreaterThan(resumed.time)
+})
+
+test('continues HLS playback after a media segment request loses its connection', async ({ context, page }) => {
+  const jellyfin = await mockJellyfin(context, true)
+  await page.goto(watch)
+  const first = await presentedFrame(page)
+  expect(first.time).toBeLessThan(5)
+  await expect.poll(jellyfin.failedSegments).toBeGreaterThan(0)
+
+  jellyfin.restoreNetwork()
+  await expect.poll(async () => (await presentedFrame(page)).time, { timeout: 15_000 }).toBeGreaterThan(5)
+})

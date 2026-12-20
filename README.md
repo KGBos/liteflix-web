@@ -340,7 +340,17 @@ wrong about the code's actual contract, and arguing it out is what produced the
 comment explaining why a 99%-watched episode counts as unwatched rather than
 resumable.
 
-Browser-level behaviour is still verified by hand.
+Run the Chromium playback suite from a clean checkout:
+
+```bash
+npm ci && npx playwright install chromium && npm run test:browser
+```
+
+On Linux, use `npx playwright install --with-deps chromium` to install the
+system libraries too. Pull request CI uses that command and runs this same suite.
+The tests start the local app with simulated Jellyfin responses and generated
+video. They check presented frames, seeking, active WebVTT subtitles, resume in
+a new tab, and HLS recovery after an interrupted segment download.
 
 ## Failure handling
 

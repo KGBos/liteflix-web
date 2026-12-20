@@ -18,3 +18,5 @@ jobs:
       - run: npm test
       # `npm run build` type-checks with `tsc -b` before bundling.
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser

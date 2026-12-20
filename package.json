@@ -17,7 +17,8 @@
     "preview": "vite preview",
     "serve": "node --env-file-if-exists=.env server/index.mjs",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.101.4",
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@jellyfin/sdk": "^0.13.0",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.17",
