@@ -51,5 +51,9 @@ docker exec "$container" /usr/lib/jellyfin-ffmpeg/ffmpeg -nostdin -v error \
   -i '/movies/Playback Fixture.webm' -c:v mpeg2video -an '/movies/Transcode Fixture.mkv'
 
 npx playwright test --config playwright.jellyfin.config.ts
-docker exec "$container" sh -ec 'grep -l -- libx264 /config/log/FFmpeg.Transcode* >/dev/null'
-echo 'Jellyfin FFmpeg log confirms software encoding with libx264.'
+# Require the selected encoder on the same command line as the fixture input.
+docker exec "$container" sh -ec '
+  grep -Fh -- "/movies/Transcode Fixture.mkv" /config/log/FFmpeg.Transcode* |
+    grep -Eq -- "(^|[[:space:]])-codec:v:0[[:space:]]+libx264([[:space:]]|$)"
+' || { echo 'No libx264 encode command found for Transcode Fixture.mkv.' >&2; exit 1; }
+echo 'Jellyfin selected libx264 for Transcode Fixture.mkv.'
