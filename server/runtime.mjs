@@ -113,8 +113,22 @@ export async function handleConfigRequest(req, res) {
 
   if (req.method === 'GET') {
     const config = await readConfig()
-    res.writeHead(200, { 'Content-Type': 'application/json' })
-    res.end(JSON.stringify(config))
+    const admin = await isJellyfinAdmin({
+      server: req.headers['x-jellyfin-server'],
+      token: req.headers['x-jellyfin-token'],
+    })
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    if (admin) {
+      res.end(JSON.stringify(config))
+    } else {
+      // Do not leak internal backend URLs (e.g. http://DUMB:5055) unauthenticated.
+      res.end(
+        JSON.stringify({
+          jellyseerrConfigured: Boolean(config.jellyseerrTarget),
+          jellyfinServer: '',
+        }),
+      )
+    }
     return true
   }
 
