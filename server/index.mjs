@@ -13,7 +13,7 @@ import { wantsSpaFallback, contentTypeFor, pickVariant } from './static.mjs'
 
 const PORT = Number(process.env.PORT ?? 4173)
 const DIST = process.env.LITEFLIX_DIST ?? path.resolve(process.cwd(), 'dist')
-const JELLYFIN_TARGET = (process.env.JELLYFIN_TARGET ?? 'http://DUMB:8096').replace(/\/+$/, '')
+const JELLYFIN_TARGET = (process.env.JELLYFIN_TARGET?.trim() || 'http://DUMB:8096').replace(/\/+$/, '')
 
 // Sliding-window per-IP rate limit for login attempts.
 const LOGIN_LIMIT_MAX = 10
