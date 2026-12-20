@@ -62,10 +62,10 @@ async function frame(page: Page) {
   }))
 }
 
-async function openMovie(page: Page, name: string, action: 'Play' | 'Resume') {
+async function playMovie(page: Page, name: string) {
   await page.getByRole('button', { name: new RegExp('^' + name + '(?:,|$)') }).first().click()
   await page.waitForURL('**/item/*')
-  await page.getByRole('button', { name: action, exact: true }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
   await page.waitForURL('**/watch/*')
 }
 
@@ -92,7 +92,7 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
   }
 
   const page = await signIn()
-  await openMovie(page, title, 'Play')
+  await playMovie(page, title)
   const id = new URL(page.url()).pathname.split('/').at(-1)!
   const first = await frame(page)
   expect(await frame(page)).toBeGreaterThan(first)
@@ -116,7 +116,8 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
   await page.context().close()
 
   const reopened = await signIn()
-  await openMovie(reopened, title, 'Resume')
+  await reopened.getByRole('button', { name: 'Resume ' + title, exact: true }).click()
+  await reopened.waitForURL('**/watch/' + id)
   const resumed = await frame(reopened)
   expect(resumed).toBeGreaterThan(pausedAt - 0.5)
   expect(resumed).toBeLessThan(pausedAt + 2)
@@ -124,11 +125,11 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
 
   await reopened.goto('/')
   await Promise.all([
-    reopened.waitForResponse(response =>
-      response.url().startsWith(server + '/Videos/') &&
-      new URL(response.url()).pathname.endsWith('.m3u8') && response.ok(),
-    ),
-    openMovie(reopened, transcodeTitle, 'Play'),
+    reopened.waitForResponse(response => {
+      const url = new URL(response.url())
+      return url.origin === server && /^\/videos\/[^/]+\/master\.m3u8$/i.test(url.pathname) && response.ok()
+    }, { timeout: 20_000 }),
+    playMovie(reopened, transcodeTitle),
   ])
   const encoded = await frame(reopened)
   expect(await frame(reopened)).toBeGreaterThan(encoded)

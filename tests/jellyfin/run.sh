@@ -17,9 +17,12 @@ cleanup() {
   rm -f "$tmp/media/Playback Fixture.webm" "$tmp/media/Playback Fixture.en.srt" \
     "$tmp/media/Transcode Fixture.mkv"
   rmdir "$tmp/media" "$tmp" || failed=1
+  if [[ "$failed" -eq 0 ]]; then
+    echo 'Removed Jellyfin fixture resources.'
+  fi
   return "$failed"
 }
-trap cleanup EXIT
+trap 'result=$?; cleanup || result=1; exit "$result"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
