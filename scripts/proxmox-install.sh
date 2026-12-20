@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
-# LiteFlix — Proxmox LXC installer
+# Liteflix — Proxmox LXC installer
 #
 # Run this ON THE PROXMOX HOST (not inside a container):
 #
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/DPilat-Dev/LiteFlix/main/scripts/proxmox-install.sh)"
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/DPilat-Dev/Liteflix/main/scripts/proxmox-install.sh)"
 #
-# Creates an unprivileged Debian container, installs Node and LiteFlix, and starts
+# Creates an unprivileged Debian container, installs Node and Liteflix, and starts
 # it under systemd. Every prompt has a default; press Enter to accept it.
 #
 # Non-interactive: set the same names as environment variables and pass --yes.
@@ -74,7 +74,7 @@ ask_yes_no() {
 
 # ------------------------------------------------------------- gather input
 
-step "LiteFlix — Proxmox LXC installer"
+step "Liteflix — Proxmox LXC installer"
 printf '%s\n' "${DIM}A modern web client for Jellyfin. Press Enter to accept each default.${RESET}"
 
 # Next free container id, so the default is always usable.
@@ -102,7 +102,7 @@ if [[ "$NET" != "dhcp" ]]; then
   ask GATEWAY "Gateway"                    ""
 fi
 
-step "LiteFlix"
+step "Liteflix"
 printf '%s\n' "${DIM}  The Jellyfin address only prefills the sign-in form — anyone can enter${RESET}"
 printf '%s\n' "${DIM}  a different one there. It must be reachable from the BROWSER, not just${RESET}"
 printf '%s\n' "${DIM}  from this container.${RESET}"
@@ -111,8 +111,8 @@ printf '%s\n' "${DIM}  from this container.${RESET}"
 ask JELLYFIN_URL   "Jellyfin address (required)"      ""
 printf '%s\n' "${DIM}  Optional. Leave blank to set it later in Dashboard → Connections.${RESET}"
 ask JELLYSEERR_URL "Jellyseerr address (optional)"    ""
-ask PORT           "Port LiteFlix listens on"           "4173"
-ask REPO           "Repository"                       "https://github.com/DPilat-Dev/LiteFlix.git"
+ask PORT           "Port Liteflix listens on"           "4173"
+ask REPO           "Repository"                       "https://github.com/DPilat-Dev/Liteflix.git"
 printf '%s\n' "${DIM}  Blank installs the latest release, which is what update.sh follows.${RESET}"
 printf '%s\n' "${DIM}  Name a tag to pin one, or 'main' to run unreleased code.${RESET}"
 ask REF            "Version (blank = latest release)"  ""
@@ -150,9 +150,9 @@ fi
 # Mixed content is the single most common way this install ends up broken.
 if [[ -n "${PUBLIC_HTTPS:-}" || "$JELLYFIN_URL" =~ ^http:// ]]; then
   if [[ "$JELLYFIN_URL" =~ ^http:// ]]; then
-    warn "Jellyfin is plain HTTP. If you later serve LiteFlix over HTTPS, browsers"
+    warn "Jellyfin is plain HTTP. If you later serve Liteflix over HTTPS, browsers"
     warn "will block every Jellyfin request as mixed content. Use an HTTPS"
-    warn "Jellyfin address if LiteFlix will be public."
+    warn "Jellyfin address if Liteflix will be public."
   fi
 fi
 
@@ -211,7 +211,7 @@ pct create "$CTID" "${TEMPLATE_STORE}:vztmpl/${template}" \
   --net0 "$net" \
   --unprivileged 1 --features nesting=1 \
   --onboot "$onboot" \
-  --description "LiteFlix — a modern web client for Jellyfin" >/dev/null
+  --description "Liteflix — a modern web client for Jellyfin" >/dev/null
 ok "created"
 
 pct start "$CTID" >/dev/null
@@ -233,7 +233,7 @@ run "export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get instal
 run "curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs >/dev/null"
 ok "node $(run 'node -v' | tr -d '\r')"
 
-step "Installing LiteFlix"
+step "Installing Liteflix"
 run "adduser --system --group --home /opt/liteflix liteflix >/dev/null 2>&1 || true"
 # Clone whole, then resolve — `--branch` cannot take "whatever the newest
 # release is", and landing on main would leave the box ahead of every release
@@ -272,7 +272,7 @@ sleep 2
 run "systemctl is-active --quiet liteflix" || {
   warn "Service did not start. Logs:"
   run "journalctl -u liteflix -n 30 --no-pager" || true
-  die "Install finished but LiteFlix is not running."
+  die "Install finished but Liteflix is not running."
 }
 ok "running"
 
@@ -282,7 +282,7 @@ ip=$(pct exec "$CTID" -- hostname -I 2>/dev/null | awk '{print $1}' | tr -d '\r'
 
 step "Done"
 cat <<DONE
-  LiteFlix      ${BOLD}${GREEN}http://${ip}:${PORT}${RESET}
+  Liteflix      ${BOLD}${GREEN}http://${ip}:${PORT}${RESET}
   Container   ${CTID} (${CT_HOSTNAME})
 
   Sign in with your Jellyfin account. The first admin who signs in gets the
@@ -303,6 +303,6 @@ DONE
 
 if [[ "$JELLYFIN_URL" =~ ^http:// ]]; then
   printf '\n'
-  warn "Jellyfin is plain HTTP. Serving LiteFlix over HTTPS later will break it —"
+  warn "Jellyfin is plain HTTP. Serving Liteflix over HTTPS later will break it —"
   warn "browsers block mixed content. See docs/proxmox-lxc.md."
 fi

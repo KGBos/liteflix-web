@@ -44,7 +44,7 @@
   happen to be white.
 
   Written as an attribute selector rather than a media query because the
-  preference is LiteFlix's, resolved from the setting and the device together in
+  preference is Liteflix's, resolved from the setting and the device together in
   `theme.ts` — the media query alone cannot express "dark unless I say
   otherwise", which is what this client defaults to.
 */

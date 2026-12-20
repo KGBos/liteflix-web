@@ -254,7 +254,7 @@ export function Browse({ heading, fallbackPersonId }: BrowseProps = {}) {
 
       {/*
         "Nothing matched." over a failed request is a claim about the library
-        that LiteFlix is in no position to make — a filmography that 500s is not
+        that Liteflix is in no position to make — a filmography that 500s is not
         an actor who has been in nothing. The rows on Home draw this same
         distinction and for the same reason.
       */}

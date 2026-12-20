@@ -3,7 +3,7 @@
  *
  * JASSUB ships a SIMD build and a plain one and chooses between them with
  * `WebAssembly.validate` on a tiny module that uses a v128 instruction. None
- * of that is exported, and LiteFlix needs the same answer for one reason: to
+ * of that is exported, and Liteflix needs the same answer for one reason: to
  * warm the browser's cache with the file JASSUB is about to ask for, so the
  * two megabytes are already there when the worker starts rather than being
  * fetched while somebody waits for the first line of dialogue.

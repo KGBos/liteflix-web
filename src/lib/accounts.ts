@@ -240,7 +240,7 @@ export function accountsToOffer(input: {
 /**
  * Which storage keys belong to the person leaving.
  *
- * Deny by default: everything LiteFlix owns is purged unless it is explicitly
+ * Deny by default: everything Liteflix owns is purged unless it is explicitly
  * kept. The alternative — listing what to purge — fails silently the first
  * time someone adds a key and forgets to update this, and the failure mode is
  * one person's Continue Watching showing up in front of another.

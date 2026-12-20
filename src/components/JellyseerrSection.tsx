@@ -14,7 +14,7 @@ import { errorText } from '../lib/api'
  * as themselves and their own request limits and approval rules apply. Its
  * `/auth/jellyfin` route takes a username and password and calls Jellyfin's
  * login — it has no path for reusing an existing access token, so the password
- * has to be entered once here. LiteFlix never stores it: the reply is a
+ * has to be entered once here. Liteflix never stores it: the reply is a
  * `connect.sid` session cookie held by the browser.
  */
 export function JellyseerrSection() {
@@ -36,7 +36,7 @@ export function JellyseerrSection() {
           <p className="text-sm text-white/70">Not reachable from this app.</p>
           <p className="mt-1 text-xs text-white/45">
             Jellyseerr sends no CORS headers, so the browser cannot call it directly. Whatever
-            serves LiteFlix has to forward <code className="text-white/70">/jellyseerr</code> to it —
+            serves Liteflix has to forward <code className="text-white/70">/jellyseerr</code> to it —
             see the README.
           </p>
         </div>

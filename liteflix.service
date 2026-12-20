@@ -8,7 +8,7 @@
 #   systemctl enable --now liteflix
 #
 [Unit]
-Description=LiteFlix — a modern web client for Jellyfin
+Description=Liteflix — a modern web client for Jellyfin
 After=network-online.target
 Wants=network-online.target
 

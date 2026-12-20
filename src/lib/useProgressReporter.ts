@@ -94,7 +94,7 @@ export function useProgressReporter({
       /*
         What is actually being watched with, which the server stores against
         the item when the account has `RememberSubtitleSelections` on — and
-        which LiteFlix never sent, so Jellyfin's own memory of a subtitle choice
+        which Liteflix never sent, so Jellyfin's own memory of a subtitle choice
         was only ever written by other clients. -1 is how "none" is said here;
         measured against 10.11.8, reporting it moves the remembered index to
         -1 and a later report of a real index moves it back.

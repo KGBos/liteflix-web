@@ -2,7 +2,7 @@ import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models'
 import { episodeCode } from './format'
 
 /**
- * What the operating system shows while LiteFlix is playing: the lock screen,
+ * What the operating system shows while Liteflix is playing: the lock screen,
  * the notification shade, the car stereo, the macOS Now Playing widget.
  *
  * Everything here is pure so the shape handed to the browser can be tested.

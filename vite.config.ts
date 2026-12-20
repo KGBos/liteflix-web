@@ -6,10 +6,10 @@ import tailwindcss from '@tailwindcss/vite'
 import { handleConfigRequest, proxyJellyseerr } from './server/runtime.mjs'
 
 /**
- * The version LiteFlix reports to Jellyfin, read straight off package.json.
+ * The version Liteflix reports to Jellyfin, read straight off package.json.
  *
  * It used to be typed out by hand in the client, which meant it read 1.0.0
- * from 1.0.0 all the way through 1.4.0 — every LiteFlix session on a server's
+ * from 1.0.0 all the way through 1.4.0 — every Liteflix session on a server's
  * dashboard mislabelled, and nothing in a release ever prompting anyone to
  * fix it. Sourcing it here makes the release bump the only edit.
  *

@@ -79,7 +79,7 @@ export const KNOWN_EXTENSIONS = Object.keys(MIME)
 /*
   ── Compression ───────────────────────────────────────────────────────────
 
-  LiteFlix shipped for nineteen releases sending every byte of itself
+  Liteflix shipped for nineteen releases sending every byte of itself
   uncompressed. The reverse proxy in front of the author's own install hid
   half of it and made the other half worse: nginx's default `gzip_types` is
   `text/html` alone, so index.html arrived compressed and the 600 kB entry
@@ -117,7 +117,7 @@ export const ENCODINGS = [
  * absent because they are already compressed — woff2 came out 141.4 kB from
  * 142.6 kB, which is a second file on disk and a `Vary` for nothing.
  *
- * `.wasm` is here and matters most: it is the single largest thing LiteFlix
+ * `.wasm` is here and matters most: it is the single largest thing Liteflix
  * ever sends and it compresses 3.1×.
  */
 const COMPRESSIBLE = new Set([

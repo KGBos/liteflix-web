@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Serves the built LiteFlix/LiteFlix app, proxies /jf/* to the internal Jellyfin
+ * Serves the built Liteflix/Liteflix app, proxies /jf/* to the internal Jellyfin
  * server with login rate limiting and hardening headers, and forwards
  * /jellyseerr to the configured Seerr instance.
  */
@@ -170,7 +170,7 @@ function serveStatic(req, res) {
 server.listen(PORT, () => {
   void readConfig().then((c) =>
     console.log(
-      `LiteFlix/LiteFlix on http://localhost:${PORT}\n` +
+      `Liteflix/Liteflix on http://localhost:${PORT}\n` +
         `  serving    ${DIST}\n` +
         `  Jellyfin   -> ${JELLYFIN_TARGET}\n` +
         `  Jellyseerr -> ${c.jellyseerrTarget || '(not configured)'}`,

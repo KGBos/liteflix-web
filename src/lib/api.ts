@@ -40,7 +40,7 @@ import type {
   DisplayPreferencesDto,
 } from '@jellyfin/sdk/lib/generated-client/models'
 
-export const CLIENT_NAME = 'LiteFlix'
+export const CLIENT_NAME = 'Liteflix'
 import { reportSessionExpired } from './sessionExpiry'
 /**
  * Sent on every request and recorded by the server against the session, so a
@@ -157,7 +157,7 @@ export function clearSession() {
 }
 
 /**
- * The scheme of the page LiteFlix is being served from, where there is one.
+ * The scheme of the page Liteflix is being served from, where there is one.
  *
  * Not `location.protocol` inline: it is the default argument of the two pure
  * functions below, which are tested in node, where there is no `location` at
@@ -172,7 +172,7 @@ function pageProtocol(): string {
  * A typed address, turned into an origin.
  *
  * The scheme is the part worth explaining. A bare `jellyfin.lan` used to
- * become `http://jellyfin.lan` always — including when LiteFlix itself was
+ * become `http://jellyfin.lan` always — including when Liteflix itself was
  * being served over TLS, where a browser blocks a plain-HTTP request outright
  * as mixed content. The request never leaves, `fetch` rejects with the same
  * bare TypeError it uses for a dead host, and the viewer was told "Could not
@@ -211,8 +211,8 @@ export function mixedContentBlocked(server: string, protocol: string = pageProto
 export function unreachableMessage(server: string, protocol: string = pageProtocol()): string {
   if (mixedContentBlocked(server, protocol)) {
     return (
-      'LiteFlix is being served over HTTPS, so the browser blocks this request to a plain http:// ' +
-      'address before it is made. Use an https:// address for the server, or open LiteFlix over ' +
+      'Liteflix is being served over HTTPS, so the browser blocks this request to a plain http:// ' +
+      'address before it is made. Use an https:// address for the server, or open Liteflix over ' +
       'http:// as well.'
     )
   }
@@ -297,7 +297,7 @@ type Query = Record<string, string | number | boolean | string[] | number[] | un
   400 — which is how a malformed request passed for a working one until every
   segment type was asked for at once.
 
-  Verified against 10.11.8: the five types LiteFlix wants are a 400 comma
+  Verified against 10.11.8: the five types Liteflix wants are a 400 comma
   separated and a 200 repeated.
 */
 const REPEATED_QUERY_KEYS = new Set(['includeSegmentTypes'])
@@ -406,7 +406,7 @@ export class JellyfinApi {
    * picker listed "Living Room TV — Emma — Euphoria S01E03" and offered to
    * pause it. With it the server applies its own permission check instead:
    * sessions belonging to other accounts are returned only to someone holding
-   * EnableRemoteControlOfOtherUsers, which is the question LiteFlix should be
+   * EnableRemoteControlOfOtherUsers, which is the question Liteflix should be
    * asking rather than answering for itself.
    */
   async controllableSessions(activeWithinSeconds = 600): Promise<SessionInfoDto[]> {

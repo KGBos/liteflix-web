@@ -7,7 +7,7 @@ import type { SubtitleTrack } from './playback'
  * ── What this replaces ─────────────────────────────────────────────────────
  *
  * PGS and VOBSUB are pictures, not text. There is no way to hand a picture to
- * a `<track>` element, so LiteFlix did what it could: it asked the server to
+ * a `<track>` element, so Liteflix did what it could: it asked the server to
  * paint the subtitles into the frames. That means re-encoding the whole video.
  * Choosing one showed a bare spinner for twenty seconds on a large file, cost
  * the server its CPU for as long as the episode ran, and ruled out direct play
@@ -15,7 +15,7 @@ import type { SubtitleTrack } from './playback'
  *
  * It is also avoidable, and the server was willing all along. A client
  * declares in its device profile which subtitle formats it can take as files.
- * LiteFlix declared `vtt`, `ass`, `ssa` and `subrip` — and not `pgssub`, so the
+ * Liteflix declared `vtt`, `ass`, `ssa` and `subrip` — and not `pgssub`, so the
  * server concluded it had to burn them in. Measured against one real library:
  *
  *                            without pgssub      with pgssub
@@ -89,7 +89,7 @@ export function browserCanRenderPgs(): boolean {
 /*
   ── Drawing it here, or asking the server to burn it in ────────────────────
 
-  LiteFlix can render a PGS track itself, which is instant to switch, adjustable,
+  Liteflix can render a PGS track itself, which is instant to switch, adjustable,
   and costs the server nothing. Getting hold of it is the problem: the first
   request for a subtitle stream inside a Matroska file makes Jellyfin extract
   it, and it sends nothing until that finishes. Measured against 10.11.8, the

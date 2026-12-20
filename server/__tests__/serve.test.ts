@@ -17,7 +17,7 @@ import http from 'node:http'
  * - No `Content-Encoding`, and the browser hands 144 kB of brotli to the
  *   JavaScript parser.
  * - No `Vary: Accept-Encoding`, and the proxy every install sits behind
- *   caches one variant and serves it to clients that cannot read it. LiteFlix's
+ *   caches one variant and serves it to clients that cannot read it. Liteflix's
  *   own deployment is openresty in front of this server.
  * - `Content-Type: application/brotli`, and the browser downloads the bundle
  *   instead of running it.
@@ -65,7 +65,7 @@ const BASE = `http://127.0.0.1:${PORT}`
 
 // Long enough to be worth compressing and repetitive enough to compress well.
 const SCRIPT = `export const greeting = ${JSON.stringify('hello '.repeat(400))}\n`
-const PAGE = `<!doctype html><html><head><title>LiteFlix</title></head><body>${'x'.repeat(900)}</body></html>`
+const PAGE = `<!doctype html><html><head><title>Liteflix</title></head><body>${'x'.repeat(900)}</body></html>`
 
 let dist: string
 let server: ChildProcess

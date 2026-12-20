@@ -1,5 +1,5 @@
 /*
-  LiteFlix's service worker.
+  Liteflix's service worker.
 
   Its caching rules are shaped by a bug this project already had: a stale
   index.html referencing chunk filenames that a deploy had deleted, which left

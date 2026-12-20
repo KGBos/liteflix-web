@@ -1,6 +1,6 @@
 import JASSUB from 'jassub'
 /*
-  LiteFlix's worker rather than JASSUB's, because JASSUB's asks every canvas it
+  Liteflix's worker rather than JASSUB's, because JASSUB's asks every canvas it
   makes for `desynchronized: true` and an Android compositor answers that by
   giving the canvas its own hardware plane, where transparency comes out black.
   `assWorker.ts` installs the patch and then loads JASSUB's worker untouched.

@@ -44,7 +44,7 @@ jobs:
           VITE_JELLYFIN_SERVER: ''
         run: npm run build
 
-      # Pages has no SPA rewrite, so a deep link like /LiteFlix/item/123 would
+      # Pages has no SPA rewrite, so a deep link like /Liteflix/item/123 would
       # 404. Serving index.html as the 404 page lets the router take over.
       - run: cp dist/index.html dist/404.html
 

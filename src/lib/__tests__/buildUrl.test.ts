@@ -16,7 +16,7 @@ describe('buildUrl', () => {
       string as flags syntax: two of these happened to make a representable
       value and answered 200, so the wrong form passed for a working one until
       all five types were asked for and the server answered 400. Nothing in
-      LiteFlix noticed, because no skip segments meant no skip buttons either way.
+      Liteflix noticed, because no skip segments meant no skip buttons either way.
     */
     const url = new URL(
       buildUrl(SERVER, '/MediaSegments/abc', {

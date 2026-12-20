@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Update LiteFlix in place. Run as root inside the container:
+# Update Liteflix in place. Run as root inside the container:
 #
 #   /opt/liteflix/scripts/update.sh              latest release (default)
 #   /opt/liteflix/scripts/update.sh --edge       current main, unreleased
@@ -116,7 +116,7 @@ fi
 # Taken from the remote rather than hard-coded, so a fork updates from itself.
 REPO=$(git config --get remote.origin.url 2>/dev/null \
   | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
-REPO="${LITEFLIX_REPO:-${REPO:-DPilat-Dev/LiteFlix}}"
+REPO="${LITEFLIX_REPO:-${REPO:-DPilat-Dev/Liteflix}}"
 
 # How long to wait for a release artifact that has not appeared yet, in
 # seconds. Zero restores the old behaviour of believing the first 404.

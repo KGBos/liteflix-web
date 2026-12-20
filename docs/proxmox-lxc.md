@@ -1,10 +1,10 @@
-# Running LiteFlix in a Proxmox LXC
+# Running Liteflix in a Proxmox LXC
 
 A plain Debian container running Node under systemd. No Docker layer.
 
 ## 1. Create the container
 
-On the Proxmox host — unprivileged is fine, LiteFlix needs no special capabilities:
+On the Proxmox host — unprivileged is fine, Liteflix needs no special capabilities:
 
 ```bash
 pveam update && pveam download local debian-12-standard_12.7-1_amd64.tar.zst
@@ -23,7 +23,7 @@ pct start 120 && pct enter 120
 512 MB and one core is plenty: the server streams files and forwards requests,
 it does no transcoding. Transcoding stays on the Jellyfin host.
 
-## 2. Install Node and LiteFlix
+## 2. Install Node and Liteflix
 
 Inside the container:
 
@@ -33,7 +33,7 @@ curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt install -y nodejs
 
 adduser --system --group --home /opt/liteflix liteflix
-git clone https://github.com/DPilat-Dev/LiteFlix.git /opt/liteflix
+git clone https://github.com/DPilat-Dev/Liteflix.git /opt/liteflix
 cd /opt/liteflix
 
 cp .env.example .env
@@ -55,7 +55,7 @@ systemctl enable --now liteflix
 systemctl status liteflix --no-pager
 ```
 
-LiteFlix is now on `http://<container-ip>:4173`.
+Liteflix is now on `http://<container-ip>:4173`.
 
 The unit is hardened: `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`,
 and write access limited to `/opt/liteflix` — which it needs because
@@ -93,8 +93,8 @@ so an update never overwrites your configuration.
 
 ## 5. Mixed content — the one that will bite you
 
-The browser talks to Jellyfin **directly**, not through LiteFlix. So if you put
-LiteFlix behind HTTPS while `VITE_JELLYFIN_SERVER` still points at a plain
+The browser talks to Jellyfin **directly**, not through Liteflix. So if you put
+Liteflix behind HTTPS while `VITE_JELLYFIN_SERVER` still points at a plain
 `http://` LAN address, browsers block every Jellyfin request as mixed content
 and the app looks completely broken — with console errors that mention CORS
 rather than saying "mixed content".
@@ -112,7 +112,7 @@ hostname and both sides match.
 
 ## 6. Optional: reverse proxy
 
-Anything works, since LiteFlix is a normal HTTP server. Example nginx:
+Anything works, since Liteflix is a normal HTTP server. Example nginx:
 
 ```nginx
 server {
@@ -129,4 +129,4 @@ server {
 }
 ```
 
-LiteFlix already forwards `/jellyseerr` itself, so no extra rule is needed for it.
+Liteflix already forwards `/jellyseerr` itself, so no extra rule is needed for it.

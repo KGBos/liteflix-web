@@ -176,7 +176,7 @@ export function subtitleSizeStatus({
 }: {
   textTrackIndex: number | null
   burnedSubIndex: number | undefined
-  /** The chosen track is a bitmap LiteFlix draws itself, rather than text. */
+  /** The chosen track is a bitmap Liteflix draws itself, rather than text. */
   pictureTrack: boolean
 }): SubtitleSizeStatus {
   if (burnedSubIndex != null) {

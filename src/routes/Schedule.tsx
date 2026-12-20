@@ -19,7 +19,7 @@ import {
 /**
  * What is coming, and when.
  *
- * Jellyfin's own client has an Upcoming tab and LiteFlix had nothing, which
+ * Jellyfin's own client has an Upcoming tab and Liteflix had nothing, which
  * left the question "when is the next one out?" answerable only by opening
  * the series and reading episode dates one at a time.
  *

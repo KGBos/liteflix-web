@@ -2,7 +2,7 @@
  * Plugins — what is installed, whether it is actually running, and its
  * settings.
  *
- * The list LiteFlix drew before this was a name, a version and an uninstall
+ * The list Liteflix drew before this was a name, a version and an uninstall
  * button, which is a shorter answer than the server gives. Two things were
  * missing and both of them matter on a real server.
  *
@@ -118,7 +118,7 @@ const STATUSES: Record<string, PluginStatusReading> = {
 
 /**
  * What a status means. An unrecognised one is echoed rather than translated —
- * a status LiteFlix has never heard of is still a fact about the plugin, and
+ * a status Liteflix has never heard of is still a fact about the plugin, and
  * inventing "Active" for it would be the one wrong answer.
  */
 export function describePluginStatus(status: string | null | undefined): PluginStatusReading {
@@ -596,7 +596,7 @@ export function applyPluginConfigEdits(config: unknown, draft: ConfigDraft): Rec
  *
  * Jellyfin puts the reason for a 4xx in the response body and `ApiError` folds
  * it into the message, so a plugin that validates its api key and complains
- * about it by name hands the value straight back — and LiteFlix would print it
+ * about it by name hands the value straight back — and Liteflix would print it
  * on the screen next to a field that was masked precisely so it would not be.
  * Short values are left alone: a two-character key would blank every
  * occurrence of those characters in the sentence.

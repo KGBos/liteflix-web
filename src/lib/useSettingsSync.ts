@@ -109,7 +109,7 @@ export function useSettingsSync(api: JellyfinApi | null | undefined, userId: str
       lastPushed.current = snapshot
       /*
         Read before write: the route replaces the whole record rather than
-        patching it, so anything on it that LiteFlix does not use has to be sent
+        patching it, so anything on it that Liteflix does not use has to be sent
         back or it is blanked.
       */
       void api

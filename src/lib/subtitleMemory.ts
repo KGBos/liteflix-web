@@ -4,7 +4,7 @@ import type { SubtitleTrack } from './playback'
 /**
  * The subtitle choice a viewer made, kept for the next time they press play.
  *
- * LiteFlix had no memory of this at all. Choosing a track lasted exactly as long
+ * Liteflix had no memory of this at all. Choosing a track lasted exactly as long
  * as the player was open: leaving and coming back ran the automatic selection
  * again, which knows only the one language in Settings, so a show watched with
  * its English track came back in whatever that setting said — or in nothing.

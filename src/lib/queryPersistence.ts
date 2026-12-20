@@ -4,7 +4,7 @@
  * Navigating inside a session is already instant — the cache holds everything
  * asked for. Reloading throws all of it away, so the home page comes back to
  * skeletons and a round trip to the server for shelves that have not changed.
- * That is the moment this exists for: opening LiteFlix shows content, then
+ * That is the moment this exists for: opening Liteflix shows content, then
  * refreshes it, instead of showing nothing until the server answers.
  *
  * ── What must not be kept ──────────────────────────────────────────────────
@@ -31,7 +31,7 @@ export const PERSIST_VERSION = 1
 /**
  * How long a stored cache may be used for.
  *
- * A day. Long enough that opening LiteFlix each evening is instant, short enough
+ * A day. Long enough that opening Liteflix each evening is instant, short enough
  * that a library reorganised in the morning is not still being described from
  * memory that night.
  */

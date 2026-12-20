@@ -12,7 +12,7 @@ describe('normalizeServer', () => {
   })
 
   /*
-    The fix this exists for. LiteFlix served over TLS and a bare `jellyfin.lan`
+    The fix this exists for. Liteflix served over TLS and a bare `jellyfin.lan`
     produced `http://jellyfin.lan`, which the browser blocks as mixed content
     before the request leaves — reported as "Could not reach that server.
     Check the address…" about an address that was right. The page's own scheme

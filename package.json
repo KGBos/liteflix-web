@@ -3,10 +3,10 @@
   "private": true,
   "version": "1.19.4",
   "description": "A modern, Netflix-style web client for Jellyfin.",
-  "homepage": "https://dpilat-dev.github.io/LiteFlix/",
+  "homepage": "https://dpilat-dev.github.io/Liteflix/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/DPilat-Dev/LiteFlix.git"
+    "url": "https://github.com/DPilat-Dev/Liteflix.git"
   },
   "license": "MIT",
   "type": "module",

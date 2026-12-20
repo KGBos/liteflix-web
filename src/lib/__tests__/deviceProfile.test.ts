@@ -4,7 +4,7 @@ import { deviceProfile } from '../api'
 /**
  * What the server is told this browser can play.
  *
- * This file exists because of a bug that was invisible from both ends. LiteFlix
+ * This file exists because of a bug that was invisible from both ends. Liteflix
  * probed `canPlayType('video/mp4; codecs="av01…")`, Chrome truthfully said
  * yes, and that yes was then handed to the server attached to a profile whose
  * HLS container was MPEG-TS. The server believed it and remuxed AV1 into TS.
@@ -82,7 +82,7 @@ describe('the HLS transcoding profiles', () => {
   })
 
   it('keeps HEVC out of MPEG-TS too, as jellyfin-web does in a browser', () => {
-    // jellyfin-web allows HEVC in TS only on Tizen, webOS and Vidaa. LiteFlix is
+    // jellyfin-web allows HEVC in TS only on Tizen, webOS and Vidaa. Liteflix is
     // a browser client, and this path was never verified here either — so it
     // goes down the fMP4 route with AV1 rather than being assumed to work.
     allCodecs()
