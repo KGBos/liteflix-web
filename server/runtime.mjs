@@ -87,9 +87,17 @@ export function normalizeTarget(value) {
 }
 
 /**
- * Confirms the caller is a Jellyfin administrator by asking their own Jellyfin
- * server. We never hold credentials — the client forwards its token and the
- * server it belongs to, and Jellyfin is the authority on both.
+ * Returns the deployment's trusted Jellyfin origin used to authorize admin
+ * requests. Never derived from caller-supplied request headers.
+ */
+function getTrustedJellyfinServer(config) {
+  return normalizeTarget(process.env.JELLYFIN_TARGET ?? config?.jellyfinServer ?? '')
+}
+
+/**
+ * Confirms the caller is a Jellyfin administrator by asking the deployment's
+ * trusted Jellyfin server. Redirects are disallowed so auth checks cannot be
+ * bounced off-host.
  */
 export async function isJellyfinAdmin({ server, token }) {
   const origin = normalizeTarget(server)
@@ -97,6 +105,7 @@ export async function isJellyfinAdmin({ server, token }) {
   try {
     const res = await fetch(`${origin}/Users/Me`, {
       headers: { Authorization: `MediaBrowser Token="${token}"` },
+      redirect: 'error',
       signal: AbortSignal.timeout(6000),
     })
     if (!res.ok) return false
@@ -111,10 +120,33 @@ export async function isJellyfinAdmin({ server, token }) {
 export async function handleConfigRequest(req, res) {
   if (!req.url?.startsWith('/__liteflix/config')) return false
 
+  const config = await readConfig()
+  const trustedServer = getTrustedJellyfinServer(config)
+
   if (req.method === 'GET') {
-    const config = await readConfig()
-    res.writeHead(200, { 'Content-Type': 'application/json' })
-    res.end(JSON.stringify(config))
+    const admin = trustedServer
+      ? await isJellyfinAdmin({
+          server: trustedServer,
+          token: req.headers['x-jellyfin-token'],
+        })
+      : false
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    if (admin) {
+      res.end(
+        JSON.stringify({
+          ...config,
+          jellyseerrConfigured: Boolean(config.jellyseerrTarget),
+        }),
+      )
+    } else {
+      // Do not leak internal backend URLs (e.g. http://DUMB:5055) unauthenticated.
+      res.end(
+        JSON.stringify({
+          jellyseerrConfigured: Boolean(config.jellyseerrTarget),
+          jellyfinServer: '',
+        }),
+      )
+    }
     return true
   }
 
@@ -127,8 +159,12 @@ export async function handleConfigRequest(req, res) {
       return send(res, 400, { message: 'Invalid JSON.' })
     }
 
+    if (!trustedServer) {
+      return send(res, 403, { message: 'Trusted Jellyfin server is not configured.' })
+    }
+
     const admin = await isJellyfinAdmin({
-      server: req.headers['x-jellyfin-server'],
+      server: trustedServer,
       token: req.headers['x-jellyfin-token'],
     })
     if (!admin) {
@@ -141,7 +177,10 @@ export async function handleConfigRequest(req, res) {
     }
 
     const saved = await writeConfig({ jellyseerrTarget: target ?? '' })
-    return send(res, 200, saved)
+    return send(res, 200, {
+      ...saved,
+      jellyseerrConfigured: Boolean(saved.jellyseerrTarget),
+    })
   }
 
   return send(res, 405, { message: 'Method not allowed.' })

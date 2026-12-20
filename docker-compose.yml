@@ -16,6 +16,8 @@ services:
       - liteflix-config:/config
     environment:
       PORT: 4173
+      # Trusted Jellyfin origin used server-side for /jf proxy and admin checks.
+      JELLYFIN_TARGET: ${JELLYFIN_TARGET:-${VITE_JELLYFIN_SERVER:-}}
 
 volumes:
   liteflix-config:

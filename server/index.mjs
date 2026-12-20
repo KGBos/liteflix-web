@@ -13,12 +13,20 @@ import { wantsSpaFallback, contentTypeFor, pickVariant } from './static.mjs'
 
 const PORT = Number(process.env.PORT ?? 4173)
 const DIST = process.env.LITEFLIX_DIST ?? path.resolve(process.cwd(), 'dist')
-const JELLYFIN_TARGET = (process.env.JELLYFIN_TARGET ?? 'http://DUMB:8096').replace(/\/+$/, '')
+const JELLYFIN_TARGET = (process.env.JELLYFIN_TARGET?.trim() || 'http://DUMB:8096').replace(/\/+$/, '')
 
 // Sliding-window per-IP rate limit for login attempts.
 const LOGIN_LIMIT_MAX = 10
 const LOGIN_LIMIT_WINDOW_MS = 5 * 60 * 1000
 const loginAttempts = new Map()
+setInterval(() => {
+  const cutoff = Date.now() - LOGIN_LIMIT_WINDOW_MS
+  for (const [ip, list] of loginAttempts) {
+    const kept = list.filter((ts) => ts > cutoff)
+    if (kept.length === 0) loginAttempts.delete(ip)
+    else loginAttempts.set(ip, kept)
+  }
+}, LOGIN_LIMIT_WINDOW_MS).unref()
 
 function setStealthHeaders(res) {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')

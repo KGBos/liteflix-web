@@ -240,15 +240,25 @@ export function myRequests(take = 20) {
 
 // ------------------------------------------------------------ runtime config
 
-export interface RuntimeConfig {
-  jellyseerrTarget: string
+export interface PublicRuntimeConfig {
+  jellyseerrConfigured?: boolean
   /** The Jellyfin address this install was configured with. May be absent. */
   jellyfinServer?: string
 }
 
+export interface RuntimeConfig extends PublicRuntimeConfig {
+  jellyseerrTarget: string
+}
+
 /** Served by our own dev/production server, not by Jellyseerr. */
-export async function runtimeConfig(): Promise<RuntimeConfig> {
-  const res = await fetch('/__liteflix/config', { headers: { Accept: 'application/json' } })
+export async function runtimeConfig(auth?: {
+  token?: string
+}): Promise<RuntimeConfig | PublicRuntimeConfig> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (auth?.token) {
+    headers['X-Jellyfin-Token'] = auth.token
+  }
+  const res = await fetch('/__liteflix/config', { headers })
   if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) {
     throw new JellyseerrUnreachable()
   }

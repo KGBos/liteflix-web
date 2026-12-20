@@ -1088,9 +1088,10 @@ export function useJellyseerrSession() {
 }
 
 export function useRuntimeConfig() {
+  const api = useApi()
   return useQuery({
-    queryKey: ['runtimeConfig'],
-    queryFn: () => seerr.runtimeConfig(),
+    queryKey: ['runtimeConfig', api.session.userId, api.session.token],
+    queryFn: () => seerr.runtimeConfig({ token: api.session.token }),
     retry: false,
     staleTime: 60 * 1000,
   })

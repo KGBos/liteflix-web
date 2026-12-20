@@ -26,7 +26,8 @@ function JellyseerrConnection() {
   const [draft, setDraft] = useState<string | null>(null)
   const [saveNote, setSaveNote] = useState<string | null>(null)
 
-  const savedTarget = config.data?.jellyseerrTarget ?? ''
+  const savedTarget =
+    config.data && 'jellyseerrTarget' in config.data ? config.data.jellyseerrTarget : ''
   const target = draft ?? savedTarget
   const dirty = draft !== null && draft !== savedTarget
   // Without our own server there is nowhere to persist this.
