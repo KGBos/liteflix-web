@@ -67,6 +67,7 @@ import { SleepPrompt } from '../components/SleepPrompt'
 import { SLEEP_DURATIONS_MINUTES } from '../lib/sleepTimer'
 import { useSleepTimer } from '../lib/useSleepTimer'
 import { useBandwidth } from '../lib/useBandwidth'
+import { FALLBACK_BPS } from '../lib/bandwidth'
 import { autoQualityLabel, formatMbps } from '../lib/bandwidth'
 import {
   LONG_STALL_MS,
@@ -242,10 +243,15 @@ export function Player() {
   */
   const chosen = bitrateOverride ?? settings.maxBitrate
   const auto = chosen === 0
-  const [autoDrop, setAutoDrop] = useState<number | null>(null)
+  const [autoDrop, setAutoDrop] = useState<{ itemId: string; bps: number; startup?: boolean } | null>(null)
   const bandwidth = useBandwidth(auto, item?.Id ?? null)
   const noteBandwidth = bandwidth.note
-  const effectiveBitrate = auto ? (autoDrop ?? bandwidth.bps ?? 0) : chosen
+  const currentDrop = autoDrop?.itemId === item?.Id ? autoDrop : null
+  const droppedBitrate = currentDrop?.bps
+  const startupFallback = auto && currentDrop?.startup === true
+  // Without evidence of a slow link, let Jellyfin negotiate without a guessed cap.
+  const uncappedStart = auto && droppedBitrate == null && !bandwidth.measured
+  const effectiveBitrate = auto ? (droppedBitrate ?? (bandwidth.measured ? bandwidth.bps : 0) ?? 0) : chosen
   /** A step-down, said out loud. Keyed so two in a row both animate. */
   const [qualityNotice, setQualityNotice] = useState<{ text: string; key: number } | null>(null)
 
@@ -270,7 +276,6 @@ export function Player() {
     one.
   */
   useEffect(() => {
-    setAutoDrop(null)
     setQualityNotice(null)
     stallsRef.current = []
     playedRef.current = false
@@ -450,10 +455,41 @@ export function Player() {
 
   useEffect(() => {
     const video = videoRef.current
-    if (!video || !plan) return
+    if (!video || !plan || !item?.Id) return
+    const activeItemId = item.Id
 
     setError(null)
     let cancelled = false
+    let started = false
+    let fellBack = false
+    let startupTimer: number | undefined
+    const retryStartup = () => {
+      if (!uncappedStart || started || fellBack) return false
+      fellBack = true
+      window.clearTimeout(startupTimer)
+      setAutoDrop({ itemId: activeItemId, bps: FALLBACK_BPS, startup: true })
+      return true
+    }
+    const onPlaying = () => {
+      started = true
+      window.clearTimeout(startupTimer)
+    }
+    const onError = () => {
+      if (!retryStartup() && !fellBack) setError('This file could not be played.')
+    }
+    const play = () => {
+      void video.play().catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'NotAllowedError') {
+          window.clearTimeout(startupTimer)
+        }
+      })
+    }
+    video.addEventListener('playing', onPlaying)
+    video.addEventListener('error', onError)
+    if (uncappedStart) startupTimer = window.setTimeout(retryStartup, 8_000)
+    else if (startupFallback) {
+      startupTimer = window.setTimeout(() => setError('Playback did not start. Check your connection and retry.'), 15_000)
+    }
 
     const seekToTarget = () => {
       if (cancelled) return
@@ -469,7 +505,7 @@ export function Player() {
       // Safari plays HLS natively; direct/direct-stream is a plain file URL.
       video.src = plan.url
       video.addEventListener('loadedmetadata', seekToTarget, { once: true })
-      void video.play().catch(() => {})
+      play()
     }
 
     /*
@@ -490,16 +526,16 @@ export function Player() {
         hls.attachMedia(video)
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
           seekToTarget()
-          void video.play().catch(() => {})
+          play()
         })
         hls.on(Hls.Events.ERROR, (_e, data) => {
-          if (!data.fatal) return
+          if (!data.fatal || retryStartup() || fellBack) return
           if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad()
           else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError()
           else setError('Playback failed. The server may not be able to transcode this file.')
         })
       }).catch(() => {
-        if (!cancelled) setError('The player failed to load. Check your connection and retry.')
+        if (!cancelled && !retryStartup() && !fellBack) setError('The player failed to load. Check your connection and retry.')
       })
     } else {
       playNatively()
@@ -507,13 +543,17 @@ export function Player() {
 
     return () => {
       cancelled = true
+      window.clearTimeout(startupTimer)
+      video.removeEventListener('playing', onPlaying)
+      video.removeEventListener('error', onError)
+      video.removeEventListener('loadedmetadata', seekToTarget)
       hlsRef.current?.destroy()
       hlsRef.current = null
       video.removeAttribute('src')
       video.load()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan])
+  }, [item?.Id, plan, startupFallback, uncappedStart])
 
   /*
     The speed the viewer chose, as opposed to the rate the element happens to
@@ -561,7 +601,6 @@ export function Player() {
     }
     const onWaiting = () => setWaiting(true)
     const onPlaying = () => setWaiting(false)
-    const onError = () => setError('This file could not be played.')
 
     video.addEventListener('timeupdate', onTime)
     video.addEventListener('seeked', onSeeked)
@@ -572,7 +611,6 @@ export function Player() {
     video.addEventListener('volumechange', onVolume)
     video.addEventListener('waiting', onWaiting)
     video.addEventListener('playing', onPlaying)
-    video.addEventListener('error', onError)
 
     return () => {
       video.removeEventListener('timeupdate', onTime)
@@ -584,7 +622,6 @@ export function Player() {
       video.removeEventListener('volumechange', onVolume)
       video.removeEventListener('waiting', onWaiting)
       video.removeEventListener('playing', onPlaying)
-      video.removeEventListener('error', onError)
     }
   }, [])
 
@@ -601,7 +638,8 @@ export function Player() {
   */
   useEffect(() => {
     const video = videoRef.current
-    if (!video || !plan || !auto) return
+    if (!video || !plan || !auto || !item?.Id) return
+    const activeItemId = item.Id
 
     /*
       Every run of this effect is a new stream or a new ceiling, so the next
@@ -622,7 +660,9 @@ export function Player() {
       stallsRef.current = [...stallsRef.current, stall]
       if (!assessStalls(stallsRef.current, Date.now()).drop) return
 
-      const next = nextStepDown(QUALITY_LADDER, effectiveBitrate)
+      const current = effectiveBitrate || plan.mediaSource.Bitrate || 0
+      const lower = nextStepDown(QUALITY_LADDER, current)
+      const next = uncappedStart && lower != null ? Math.min(lower, FALLBACK_BPS) : lower
       // Already on the bottom rung. Nothing left to try, and a fourth notice
       // saying so in three minutes would be the app complaining at someone
       // about their own internet.
@@ -635,7 +675,7 @@ export function Player() {
       resumeTargetRef.current = video.currentTime + plan.startOffsetSeconds
       noteBandwidth(next)
       setQualityNotice({ text: dropMessage(next), key: Date.now() })
-      setAutoDrop(next)
+      setAutoDrop({ itemId: activeItemId, bps: next })
     }
 
     const onWaiting = () => {
@@ -677,7 +717,7 @@ export function Player() {
       video.removeEventListener('playing', onPlaying)
       clearLongTimer()
     }
-  }, [auto, effectiveBitrate, noteBandwidth, plan])
+  }, [auto, effectiveBitrate, item?.Id, noteBandwidth, plan, uncappedStart])
 
   // The notice is an aside, not a dialog: it says what happened and goes away.
   useEffect(() => {

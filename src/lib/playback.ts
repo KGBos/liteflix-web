@@ -137,7 +137,7 @@ export function withoutBurnedInSubtitles(url: string): string {
 
 /**
  * Asks the server how to play an item, then mirrors jellyfin-web's resolution
- * order: direct play > direct stream > transcode.
+ * order: original file first, then the stream Jellyfin negotiated.
  */
 export async function resolveStream(
   api: JellyfinApi,
@@ -175,7 +175,7 @@ export async function resolveStream(
     audio: audioTracks(source),
   }
 
-  if (source.SupportsDirectPlay || source.SupportsDirectStream) {
+  if (source.SupportsDirectPlay) {
     const container = source.Container ?? 'mp4'
     const url = api.authedUrl(`/Videos/${itemId}/stream.${container}`, {
       static: true,
@@ -187,14 +187,15 @@ export async function resolveStream(
       ...base,
       url,
       isHls: false,
-      playMethod: source.SupportsDirectPlay ? 'DirectPlay' : 'DirectStream',
+      playMethod: 'DirectPlay',
       // Direct playback keeps the original timeline, so we seek instead of offsetting.
       startOffsetSeconds: 0,
     }
   }
 
-  if (source.SupportsTranscoding && source.TranscodingUrl) {
-    // TranscodingUrl is server-relative and already carries its own auth + params.
+  if ((source.SupportsTranscoding || source.SupportsDirectStream) && source.TranscodingUrl) {
+    // Jellyfin also uses this URL to remux or convert audio while copying video.
+    // A static file URL would bypass the negotiated stream and its track choices.
     const built = new URL(source.TranscodingUrl.replace(/^\//, ''), `${api.server}/`).toString()
     /*
       Nobody asked for a burned-in track, so make sure there is not one. The

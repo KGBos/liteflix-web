@@ -44,7 +44,7 @@ describe('Auto asks for what it measured', () => {
 
   it('hands the measured figure to the stream, not the stored 0', () => {
     expect(code(PLAYER)).toMatch(
-      /effectiveBitrate = auto \? \(autoDrop \?\? bandwidth\.bps \?\? 0\) : chosen/,
+      /effectiveBitrate = auto \? \(droppedBitrate \?\? \(bandwidth\.measured \? bandwidth\.bps : 0\) \?\? 0\) : chosen/,
     )
   })
 
@@ -93,11 +93,11 @@ describe('the step-down', () => {
 
   it('runs only in Auto', () => {
     // A figure someone picked by hand is a decision, not a hint.
-    expect(source).toMatch(/if \(!video \|\| !plan \|\| !auto\) return/)
+    expect(source).toMatch(/if \(!video \|\| !plan \|\| !auto \|\| !item\?\.Id\) return/)
   })
 
   it('does not depend on anything that changes while the clock runs', () => {
-    const deps = source.match(/\}, \[auto, effectiveBitrate, noteBandwidth, plan\]\)/)
+    const deps = source.match(/\}, \[auto, effectiveBitrate, item\?\.Id, noteBandwidth, plan, uncappedStart\]\)/)
     expect(deps).not.toBeNull()
     // `reloadFrom` closes over the current position, so it is a new function on
     // every `timeupdate` — four times a second, each one clearing the timer
@@ -122,7 +122,8 @@ describe('the step-down', () => {
   })
 
   it('clears the ladder and the history when the episode changes', () => {
-    expect(source).toMatch(/setAutoDrop\(null\)[\s\S]{0,120}stallsRef\.current = \[\]/)
+    expect(source).toMatch(/autoDrop\?\.itemId === item\?\.Id \? autoDrop : null/)
+    expect(source).toMatch(/stallsRef\.current = \[\][\s\S]{0,120}\}, \[item\?\.Id\]\)/)
   })
 
   it('drops the adaptive ceiling when a quality is picked by hand', () => {

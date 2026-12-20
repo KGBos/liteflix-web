@@ -45,15 +45,18 @@ async function initialize(request: APIRequestContext, name: string, password: st
   await api('/System/Configuration', { ...configuration, MinResumeDurationSeconds: 0 }, AccessToken)
   await api('/Library/VirtualFolders?name=Fixture%20Movies&collectionType=movies&paths=%2Fmovies&refreshLibrary=true', {}, AccessToken)
 
+  const movieIds = new Map<string, string>()
   await expect.poll(async () => {
     const data = await api('/Items?Recursive=true&IncludeItemTypes=Movie&UserId=' + User.Id, undefined, AccessToken)
-    return data.Items.length
-  }, { timeout: 60_000 }).toBe(2)
+    for (const movie of data.Items) movieIds.set(movie.Name, movie.Id)
+    return movieIds.size
+  }, { timeout: 60_000 }).toBe(9)
 
-  return async (id: string) => {
+  async function savedPosition(id: string) {
     const item = await api('/Items/' + id + '?userId=' + User.Id, undefined, AccessToken)
     return (item.UserData?.PlaybackPositionTicks ?? 0) / ticksPerSecond
   }
+  return { movieIds, savedPosition }
 }
 
 async function frame(page: Page) {
@@ -72,9 +75,9 @@ async function playMovie(page: Page, name: string) {
 test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium', async ({ browser, request, baseURL }) => {
   const username = 'browser-' + randomBytes(6).toString('hex')
   const password = randomBytes(24).toString('base64url')
-  const savedPosition = await initialize(request, username, password)
+  const { movieIds, savedPosition } = await initialize(request, username, password)
 
-  async function signIn() {
+  async function signIn(scenario?: { probe: number | 'fail'; cap?: number; rejectOriginal?: boolean }) {
     const context = await browser.newContext({ baseURL, serviceWorkers: 'block' })
     await context.route('**/*', route => {
       const origin = new URL(route.request().url()).origin
@@ -83,11 +86,33 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
     await context.routeWebSocket(url =>
       ![baseURL, server].includes(url.origin.replace(/^ws/, 'http')),
     socket => socket.close())
+    if (scenario) {
+      await context.addInitScript(cap => {
+        localStorage.setItem('liteflix.settings', JSON.stringify({ maxBitrate: cap }))
+        document.addEventListener('waiting', event => {
+          if (event.target instanceof HTMLVideoElement && event.target.currentTime > 0) {
+            const data = event.target.dataset
+            data.stalls = String(Number(data.stalls ?? 0) + 1)
+          }
+        }, true)
+      }, scenario.cap ?? 0)
+      await context.route(url => url.origin === server && url.pathname === '/Playback/BitrateTest', async route => {
+        const delay = scenario.probe
+        if (delay === 'fail') return route.abort()
+        await new Promise(resolve => setTimeout(resolve, delay))
+        return route.continue()
+      })
+      if (scenario.rejectOriginal) {
+        await context.route(url => url.origin === server && /\/stream\.mp4$/i.test(url.pathname) &&
+          url.searchParams.get('static') === 'true', route => route.abort())
+      }
+    }
     const page = await context.newPage()
     await page.goto('/')
     await page.getByLabel('Username').fill(username)
     await page.getByLabel('Password', { exact: true }).fill(password)
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await page.waitForFunction(() => Boolean(localStorage.getItem('liteflix.session')))
     return page
   }
 
@@ -134,4 +159,54 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
   const encoded = await frame(reopened)
   expect(await frame(reopened)).toBeGreaterThan(encoded)
   await reopened.context().close()
+
+  const baseline = Boolean(process.env.LITEFLIX_COMPARE_BASELINE)
+  const scenarios = [
+    { name: 'Fast', probe: 0, direct: true },
+    { name: 'Failed', probe: 'fail' as const, direct: !baseline },
+    { name: 'Slow', probe: 950, direct: false },
+    { name: 'Manual', probe: 'fail' as const, cap: 4_000_000, direct: false },
+    { name: 'Recovery', probe: 'fail' as const, rejectOriginal: true, direct: false },
+    { name: 'Remux', probe: 0, direct: false },
+    { name: 'Audio', probe: 0, direct: false },
+  ]
+  for (const scenario of scenarios) {
+    await test.step(scenario.name, async () => {
+      const movieId = movieIds.get('DP ' + scenario.name)
+      expect(movieId, scenario.name + ' movie').toBeTruthy()
+      const candidate = await signIn(scenario)
+      const caps: number[] = []
+      let hls = false
+      let originalRequests = 0
+      candidate.on('request', request => {
+        const url = new URL(request.url())
+        if (url.origin !== server || !url.pathname.toLowerCase().includes(movieId!.toLowerCase())) return
+        if (url.pathname.endsWith('/PlaybackInfo')) caps.push(request.postDataJSON().MaxStreamingBitrate)
+        if (url.pathname.endsWith('/master.m3u8')) hls = true
+        if (url.searchParams.get('static') === 'true') originalRequests += 1
+      })
+      try {
+        const started = performance.now()
+        await candidate.goto('/watch/' + movieId, { waitUntil: 'commit' })
+        const first = await frame(candidate)
+        const startupMs = Math.round(performance.now() - started)
+        await expect.poll(() => frame(candidate)).toBeGreaterThan(first + 1)
+        const stalls = Number(await candidate.locator('video').getAttribute('data-stalls') ?? 0)
+        console.log('Jellyfin comparison ' + JSON.stringify({
+          scenario: scenario.name, direct: !hls && originalRequests > 0, hls, caps, originalRequests, startupMs, stalls,
+        }))
+        expect(hls).toBe(!scenario.direct)
+        if (scenario.direct) expect(originalRequests).toBeGreaterThan(0)
+        if (scenario.cap) expect(caps).toEqual([scenario.cap])
+        if (scenario.name === 'Slow') expect(caps[0]).toBeLessThan(8_000_000)
+        if (scenario.name === 'Failed' || scenario.name === 'Recovery') {
+          expect(caps).toEqual(baseline ? [8_000_000] :
+            scenario.name === 'Recovery' ? [120_000_000, 8_000_000] : [120_000_000])
+        }
+        if (scenario.rejectOriginal) expect(originalRequests > 0).toBe(!baseline)
+      } finally {
+        await candidate.context().close()
+      }
+    })
+  }
 })

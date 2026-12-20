@@ -239,3 +239,13 @@ describe('a choice this viewer already made', () => {
     ).toBe(1)
   })
 })
+
+it('prefers compatible text when the requested language has otherwise equal tracks', () => {
+  const bitmap = track({ index: 1, language: 'eng', url: undefined, pgsUrl: '/bitmap.sup' })
+  const text = track({ index: 2, language: 'eng' })
+  expect(pickSubtitleTrack({ subtitles: [bitmap, text], preferredLanguage: 'en', onByDefault: false })).toBe(2)
+  expect(pickSubtitleTrack({
+    subtitles: [bitmap, text], preferredLanguage: 'en', onByDefault: false,
+    remembered: { kind: 'language', language: 'eng' },
+  })).toBe(1)
+})
