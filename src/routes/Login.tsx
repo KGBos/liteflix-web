@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { authenticate } from '../lib/api'
+import { authenticate, loginError } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { connectJellyseerr } from '../lib/jellyseerrConnect'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
@@ -8,7 +8,7 @@ import { takeSessionExpiredNotice } from '../lib/sessionExpiry'
 
 function resolveServer(): string {
   const configured = (import.meta.env.VITE_JELLYFIN_SERVER ?? '').trim()
-  if (configured) return configured
+  if (import.meta.env.DEV && configured) return configured
   return `${window.location.origin}/jf`
 }
 
@@ -37,9 +37,8 @@ export function Login() {
       const session = await authenticate(server, username.trim(), password)
       void connectJellyseerr(username.trim(), password, queryClient)
       signIn(session, null)
-    } catch {
-      // Generic message to prevent username enumeration or backend leaking.
-      setError('Invalid credentials')
+    } catch (err) {
+      setError(loginError(err))
     } finally {
       setBusy(false)
     }

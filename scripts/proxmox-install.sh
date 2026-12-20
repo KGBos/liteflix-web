@@ -4,7 +4,7 @@
 #
 # Run this ON THE PROXMOX HOST (not inside a container):
 #
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/DPilat-Dev/Liteflix/main/scripts/proxmox-install.sh)"
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/KGBos/liteflix-web/main/scripts/proxmox-install.sh)"
 #
 # Creates an unprivileged Debian container, installs Node and Liteflix, and starts
 # it under systemd. Every prompt has a default; press Enter to accept it.
@@ -103,16 +103,12 @@ if [[ "$NET" != "dhcp" ]]; then
 fi
 
 step "Liteflix"
-printf '%s\n' "${DIM}  The Jellyfin address only prefills the sign-in form — anyone can enter${RESET}"
-printf '%s\n' "${DIM}  a different one there. It must be reachable from the BROWSER, not just${RESET}"
-printf '%s\n' "${DIM}  from this container.${RESET}"
-# No default: a plausible-looking example address gets accepted by reflex and
-# bakes a broken config into the build.
+printf '%s\n' "${DIM}  The container must be able to reach this Jellyfin server.${RESET}"
 ask JELLYFIN_URL   "Jellyfin address (required)"      ""
 printf '%s\n' "${DIM}  Optional. Leave blank to set it later in Dashboard → Connections.${RESET}"
 ask JELLYSEERR_URL "Jellyseerr address (optional)"    ""
 ask PORT           "Port Liteflix listens on"           "4173"
-ask REPO           "Repository"                       "https://github.com/DPilat-Dev/Liteflix.git"
+ask REPO           "Repository"                       "https://github.com/KGBos/liteflix-web.git"
 printf '%s\n' "${DIM}  Blank installs the latest release, which is what update.sh follows.${RESET}"
 printf '%s\n' "${DIM}  Name a tag to pin one, or 'main' to run unreleased code.${RESET}"
 ask REF            "Version (blank = latest release)"  ""
@@ -136,8 +132,7 @@ if curl -fsS -m 8 -o /dev/null "${JELLYFIN_URL%/}/System/Info/Public" 2>/dev/nul
   ok "Jellyfin answered"
 else
   warn "Could not reach ${JELLYFIN_URL}/System/Info/Public from this host."
-  warn "It must be reachable from the BROWSER, so this is not always fatal —"
-  warn "but a typo here means a broken build."
+  warn "Check that the container can reach this address."
   if (( ! ASSUME_YES )); then
     read -r -p "  Continue anyway? [y/N]: " cont || true
     [[ "${cont,,}" =~ ^y ]] || die "Stopped. Re-run with the correct address."
@@ -145,15 +140,6 @@ else
 fi
 if [[ -n "${JELLYSEERR_URL:-}" && ! "$JELLYSEERR_URL" =~ ^https?:// ]]; then
   die "Jellyseerr address must start with http:// or https://"
-fi
-
-# Mixed content is the single most common way this install ends up broken.
-if [[ -n "${PUBLIC_HTTPS:-}" || "$JELLYFIN_URL" =~ ^http:// ]]; then
-  if [[ "$JELLYFIN_URL" =~ ^http:// ]]; then
-    warn "Jellyfin is plain HTTP. If you later serve Liteflix over HTTPS, browsers"
-    warn "will block every Jellyfin request as mixed content. Use an HTTPS"
-    warn "Jellyfin address if Liteflix will be public."
-  fi
 fi
 
 # ------------------------------------------------------------------ confirm
@@ -251,8 +237,8 @@ TARGET=$(run "cd /opt/liteflix && git rev-parse --verify --quiet '${REF}^{commit
 run "cd /opt/liteflix && git -c advice.detachedHead=false checkout --quiet --detach '${TARGET}'"
 ok "on ${REF}"
 
-# .env is read at build time; the runtime file is what the dashboard edits.
-run "printf 'VITE_JELLYFIN_SERVER=%s\n' '${JELLYFIN_URL}' > /opt/liteflix/.env"
+# The systemd service reads this address on startup.
+run "printf 'JELLYFIN_TARGET=%s\n' '${JELLYFIN_URL}' > /opt/liteflix/.env"
 if [[ -n "${JELLYSEERR_URL:-}" ]]; then
   run "printf '{\n  \"jellyseerrTarget\": \"%s\"\n}\n' '${JELLYSEERR_URL}' > /opt/liteflix/liteflix.runtime.json"
 fi
@@ -289,7 +275,7 @@ cat <<DONE
   dashboard at /admin.
 
   ${DIM}Config lives in the container:${RESET}
-    /opt/liteflix/.env                  Jellyfin address baked in at build time
+    /opt/liteflix/.env                  Jellyfin address read on startup
     /opt/liteflix/liteflix.runtime.json   Jellyseerr address, editable in the dashboard
 
   ${DIM}Manage:${RESET}
@@ -300,9 +286,3 @@ cat <<DONE
   ${DIM}Update:${RESET}
     pct exec ${CTID} -- /opt/liteflix/scripts/update.sh
 DONE
-
-if [[ "$JELLYFIN_URL" =~ ^http:// ]]; then
-  printf '\n'
-  warn "Jellyfin is plain HTTP. Serving Liteflix over HTTPS later will break it —"
-  warn "browsers block mixed content. See docs/proxmox-lxc.md."
-fi

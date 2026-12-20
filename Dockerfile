@@ -7,9 +7,6 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-# Baked into the bundle at build time; only prefills the sign-in form.
-ARG VITE_JELLYFIN_SERVER=""
-ENV VITE_JELLYFIN_SERVER=$VITE_JELLYFIN_SERVER
 RUN npm run build
 
 FROM node:22-alpine AS runtime

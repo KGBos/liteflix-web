@@ -33,12 +33,10 @@ curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt install -y nodejs
 
 adduser --system --group --home /opt/liteflix liteflix
-git clone https://github.com/DPilat-Dev/Liteflix.git /opt/liteflix
+git clone https://github.com/KGBos/liteflix-web.git /opt/liteflix
 cd /opt/liteflix
 
-cp .env.example .env
-# Set VITE_JELLYFIN_SERVER to an address browsers can reach — see the note
-# about mixed content below.
+# Set JELLYFIN_TARGET to the Jellyfin URL reachable from the container.
 nano .env
 
 npm ci
@@ -75,9 +73,10 @@ Or inside the container, as root:
 /opt/liteflix/scripts/update.sh
 ```
 
-It pulls, rebuilds, hands ownership back to the service account and restarts —
-reporting which commits arrived, and dumping the log if the service fails to
-come back.
+The updater stages a downloaded or locally built client, restarts Liteflix
+and checks that it serves the new page before recording success. On failure
+it restores the previous client when available. This does not roll back the
+server checkout or systemd unit. Check `journalctl -u liteflix` if startup fails.
 
 Two things worth knowing if you ever do it by hand. A minimal Debian container
 has **no `sudo`**, so `sudo -u liteflix …` will not work; you are already root.
@@ -91,24 +90,11 @@ git config --global --add safe.directory /opt/liteflix
 The installer does this for you. `.env` and `liteflix.runtime.json` are gitignored,
 so an update never overwrites your configuration.
 
-## 5. Mixed content — the one that will bite you
+## 5. Jellyfin connectivity
 
-The browser talks to Jellyfin **directly**, not through Liteflix. So if you put
-Liteflix behind HTTPS while `VITE_JELLYFIN_SERVER` still points at a plain
-`http://` LAN address, browsers block every Jellyfin request as mixed content
-and the app looks completely broken — with console errors that mention CORS
-rather than saying "mixed content".
-
-Pick one:
-
-| Setup | Works? |
-| --- | --- |
-| `http://liteflix.lan:4173` → `http://192.168.x.x:8096` | Yes — all plain HTTP |
-| `https://liteflix.example.com` → `https://jellyfin.example.com` | Yes — all HTTPS |
-| `https://liteflix.example.com` → `http://192.168.x.x:8096` | **No** — blocked |
-
-If you already publish Jellyfin over HTTPS, point `VITE_JELLYFIN_SERVER` at that
-hostname and both sides match.
+The container forwards `/jf` to `JELLYFIN_TARGET`, including any base path.
+Older installs can keep `VITE_JELLYFIN_SERVER`. Restart the service after changing
+the address. Use HTTPS for public access.
 
 ## 6. Optional: reverse proxy
 
@@ -118,6 +104,13 @@ Anything works, since Liteflix is a normal HTTP server. Example nginx:
 server {
     listen 443 ssl http2;
     server_name liteflix.example.com;
+
+    location = /jf/socket {
+        proxy_pass http://<container-ip>:4173;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
 
     location / {
         proxy_pass http://<container-ip>:4173;

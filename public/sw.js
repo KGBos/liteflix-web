@@ -23,6 +23,9 @@ const SHELL = `${VERSION}-shell`
 const ASSETS = `${VERSION}-assets`
 const KEEP = new Set([SHELL, ASSETS])
 
+const isPage = (response) =>
+  response.ok && response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'text/html'
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -34,7 +37,7 @@ self.addEventListener('install', (event) => {
       */
       try {
         const res = await fetch(new Request('./', { cache: 'reload' }))
-        if (res.ok) await (await caches.open(SHELL)).put('shell', res)
+        if (isPage(res)) await (await caches.open(SHELL)).put('shell', res)
       } catch {
         // Installed offline; a later navigation will fill this in.
       }
@@ -48,7 +51,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       const names = await caches.keys()
-      await Promise.all(names.filter((n) => !KEEP.has(n)).map((n) => caches.delete(n)))
+      await Promise.all(names.filter((n) => n.startsWith('liteflix-') && !KEEP.has(n)).map((n) => caches.delete(n)))
       await self.clients.claim()
     })(),
   )
@@ -72,8 +75,10 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         try {
           const fresh = await fetch(request)
-          const cache = await caches.open(SHELL)
-          cache.put('shell', fresh.clone())
+          if (isPage(fresh)) {
+            const cache = await caches.open(SHELL)
+            await cache.put('shell', fresh.clone()).catch(() => {})
+          }
           return fresh
         } catch {
           // Offline: the last known document is better than a browser error,

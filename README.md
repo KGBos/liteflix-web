@@ -48,60 +48,42 @@ actually want answered when someone reports buffering.
 *Account names and the device name in this screenshot are substituted. Every
 other label is exactly what the software drew.*
 
-## Try it without installing anything
-
-**<https://dpilat-dev.github.io/Liteflix/>** — the live build, which asks for your
-own server address and talks to it directly from your browser. Nothing is
-proxied through GitHub and no credentials are stored anywhere but your browser.
-
-One hard limitation: the demo is served over HTTPS, so browsers will refuse to
-let it reach a plain-HTTP server. It works if your Jellyfin is behind HTTPS with
-a valid certificate; a bare `http://192.168.x.x:8096` will be blocked, and no
-client-side code can get around that rule. Self-host (below) to use Liteflix on a
-LAN address.
-
-The demo also has no Jellyseerr integration, since that needs the small Node
-server to proxy around Jellyseerr's missing CORS headers.
-
 ## Quick start
 
-```bash
-git clone <your-fork> liteflix && cd liteflix
-cp .env.example .env          # point VITE_JELLYFIN_SERVER at your server
-npm install
-npm run dev                   # http://localhost:5173
-```
-
-Production:
+Use Node 22.13 or newer. The sign-in screen uses one Jellyfin server for
+everyone. It asks for a username and password. A static site alone cannot
+forward the required requests.
 
 ```bash
+git clone https://github.com/KGBos/liteflix-web.git
+cd liteflix-web
+npm ci
+# Example address reachable from the Liteflix server
+printf 'JELLYFIN_TARGET=http://jellyfin.lan:8096/jellyfin\n' > .env
 npm run build
 npm run serve                 # http://localhost:4173
 ```
 
-`npm run serve` runs a small Node server that serves the built files *and*
-proxies Jellyseerr. It has no runtime dependencies beyond Node itself. A plain
-static host works too, but loses the editable Jellyseerr address.
-
-`VITE_JELLYFIN_SERVER` only prefills the sign-in form — anyone can enter a
-different address there, and the choice is stored per browser.
+Use your own Jellyfin URL. Include its base path only if you set one.
+For development, set `VITE_JELLYFIN_SERVER` to a browser-reachable address
+and run `npm run dev` on port 5173.
 
 ## Environment variables
 
-| Variable | Where | Default | What it does |
-| --- | --- | --- | --- |
-| `VITE_JELLYFIN_SERVER` | `.env`, **build time** | empty | Prefills the sign-in form. Baked into the bundle, so changing it needs a rebuild. Anyone can still type a different address at sign-in. |
-| `VITE_JELLYSEERR_TARGET` | `.env`, build time | empty | Only seeds the Jellyseerr address on first run. After that `liteflix.runtime.json` wins. |
-| `PORT` | server, runtime | `4173` | Port the Node server listens on. |
-| `LITEFLIX_CONFIG` | server, runtime | `./liteflix.runtime.json` | Where the runtime config is written. Point at a mounted volume in a container. |
-| `LITEFLIX_DIST` | server, runtime | `./dist` | Where the built files are. |
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `JELLYFIN_TARGET` | empty | Production destination for `/jf`, SyncPlay and administrator verification. |
+| `VITE_JELLYFIN_SERVER` | empty | Direct development address and fallback for older installations. |
+| `VITE_JELLYSEERR_TARGET` | empty | Initial Jellyseerr destination until saved in Dashboard → Connections. |
+| `PORT` | `4173` | Port the Node server listens on. |
+| `LITEFLIX_CONFIG` | `./liteflix.runtime.json` | Runtime configuration file. Mount its directory in containers. |
+| `LITEFLIX_DIST` | `./dist` | Built website directory. |
 
-`VITE_*` are read by Vite at **build** time; the rest are read by the server at
-**run** time. That distinction matters: changing `VITE_JELLYFIN_SERVER` requires
-`npm run build`, while `PORT` only needs a restart.
-
-The Jellyseerr address is the exception — it lives in `liteflix.runtime.json` and
-is editable from Dashboard → Connections without touching either.
+The Node server reads the Jellyfin destination at runtime. Restart it after
+changing the environment. With neither variable set, it uses an existing
+`jellyfinServer` in the runtime file or returns 503 if none is configured.
+No rebuild is needed. Existing direct sessions can sign out and back in to
+switch to the proxy.
 
 ## Deploying
 
@@ -119,7 +101,7 @@ address — across rebuilds.
 On the **Proxmox host**:
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/DPilat-Dev/Liteflix/main/scripts/proxmox-install.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/KGBos/liteflix-web/main/scripts/proxmox-install.sh)"
 ```
 
 It prompts for everything — container ID, resources, storage, network, and your
@@ -140,7 +122,8 @@ Manual steps, if you'd rather do it yourself:
 
 ```bash
 adduser --system --group liteflix
-git clone <your-fork> /opt/liteflix && cd /opt/liteflix
+git clone https://github.com/KGBos/liteflix-web.git /opt/liteflix && cd /opt/liteflix
+# Set JELLYFIN_TARGET in /opt/liteflix/.env before starting
 npm ci && npm run build
 chown -R liteflix:liteflix /opt/liteflix
 git config --global --add safe.directory /opt/liteflix
@@ -186,21 +169,11 @@ fallback.
 Development on `localhost` never sees this, because localhost counts as a secure
 context. Test on a real LAN address before deploying.
 
-### Mixed content — read this before putting it behind HTTPS
+### HTTPS and SyncPlay
 
-The browser talks to Jellyfin **directly**. If Liteflix is served over HTTPS and
-`VITE_JELLYFIN_SERVER` is a plain `http://` LAN address, browsers block every
-request as mixed content and the app appears completely broken.
-
-Pick one:
-
-- Point Liteflix at an HTTPS Jellyfin address (`https://jellyfin.example.com`)
-- Serve Liteflix over plain HTTP on the LAN
-- Put both behind the same reverse proxy and origin
-
-This bites the moment you add a public hostname, and the symptom — everything
-failing at once, with CORS-looking console errors — does not obviously say
-"mixed content".
+Production browsers reach Jellyfin through Liteflix at `/jf`. Forward
+WebSocket upgrades for `/jf/socket` through any front-end proxy. Use HTTPS
+for public access. See the [nginx example](docs/proxmox-lxc.md#6-optional-reverse-proxy).
 
 ## Licence
 
@@ -212,7 +185,7 @@ says what that means and how to drop it.
 
 | Piece | Choice | Why |
 | --- | --- | --- |
-| Build | Vite + React 19 + TypeScript | Static SPA; no server needed at runtime |
+| Build | Vite + React 19 + TypeScript | Browser interface with a Node proxy |
 | Styling | Tailwind CSS v4 | Design tokens live in `src/index.css` under `@theme` |
 | Data | TanStack Query | Caching, dedupe, and infinite scroll for libraries |
 | Playback | `hls.js` | Transcoded streams; direct play uses the native element |
@@ -325,17 +298,9 @@ as everything else in a row. The landscape precedence order above is untouched.
 
 ## Sign-in
 
-Three modes (`src/routes/Login.tsx`):
-
-- **picker** — profile grid, no credential fields at all. Avatars come from
-  `/UserImage`, which is one of the few routes with no auth requirement, so it
-  works before sign-in.
-- **person** — a profile is chosen; only a password field, focused on entry.
-- **manual** — username and password, for servers that hide their user list.
-
-The server decides the starting mode: a published user list opens the picker,
-an empty or disabled one goes straight to manual. Every mode can reach the
-others, so a hidden account is always reachable from the picker.
+Enter your Jellyfin username and password. Liteflix does not list public
+accounts. A rejected login shows the same message for unknown users and
+wrong passwords. Temporary limits and connection failures have separate messages.
 
 ## Search
 
@@ -468,8 +433,8 @@ something a client can code around. Liteflix therefore calls `/jellyseerr/...` o
 its **own origin**, and whatever serves Liteflix forwards it.
 
 `npm run dev` handles this already (`vite.config.ts`, target from
-`VITE_JELLYSEERR_TARGET`). A production build is static files, so add the rule
-to whatever serves them:
+`VITE_JELLYSEERR_TARGET`). The production Node server also handles this. If you supply
+your own proxy instead, add the following rule alongside the Jellyfin proxy.
 
 ```nginx
 location /jellyseerr/ {
@@ -505,7 +470,7 @@ immediately — no restart. It is stored in `liteflix.runtime.json` beside the a
 and read by the proxy per request.
 
 Writing it requires Jellyfin administrator rights, and the server does not take
-the client's word for that: it forwards the caller's token to their own Jellyfin
+the client's word for that: it forwards the caller's token to the deployment’s configured Jellyfin
 and checks `Policy.IsAdministrator` before writing. Rejected values never reach
 the file. Targets are also normalised to an `http(s)` origin — note that naively
 prepending `http://` to `file:///etc/passwd` yields `http://file`, which is why
@@ -569,7 +534,7 @@ current user is rejected — being unable to tell whose it is, is not a reason t
 trust it. Accounts linked by name only (older Jellyseerr) fall back to comparing
 usernames; anything unverifiable is refused.
 
-### Degradation### Degradation
+### Degradation
 
 Three states, all verified: connected (request buttons), reachable but not
 signed in (a prompt linking to Settings), and not reachable at all (the shelf
@@ -624,8 +589,8 @@ refresh would bounce admins out before their policy loaded. Eleven tabs:
 - **Network** — access toggles, ports, base URL, LAN subnets, known proxies,
   and remote IP filter.
 - **Connections** — Jellyseerr status, a live connection test, request
-  behaviour, and the exact proxy config to paste. The address is shown but not
-  editable; see below for why.
+  behaviour, and the exact proxy config to paste. Admins can edit the address
+  when using the Node server.
 - **API Keys** — list, reveal, create by app name, revoke.
 - **Activity** — full log, filterable by user vs system, with severity colouring.
 - **Logs** — file list, viewer with level colouring, text filter, a
@@ -637,7 +602,7 @@ server copy changes.
 
 ### Profile pictures
 
-Every avatar in the app — the nav, the sign-in picker, both dashboard user lists
+Every avatar in the app — the nav, both dashboard user lists
 and the user editor — is one component, `UserAvatar`, over one decision in
 `src/lib/userImages.ts`. A `UserDto` with no `PrimaryImageTag` has no picture,
 and that is the whole test: the fallback letter is drawn without asking the

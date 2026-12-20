@@ -6,8 +6,8 @@
  * file next to the app is that somewhere — editable from the dashboard, but
  * only by someone who proves they are a Jellyfin administrator.
  */
-import { readFile, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import http from 'node:http'
 import https from 'node:https'
@@ -19,20 +19,6 @@ const CONFIG_PATH =
 
 const DEFAULTS = {
   jellyseerrTarget: process.env.VITE_JELLYSEERR_TARGET ?? '',
-  /*
-    The Jellyfin address, served to the browser rather than compiled into it.
-
-    It used to be `VITE_JELLYFIN_SERVER`, substituted into the bundle at build
-    time — which worked for exactly as long as every server built its own copy.
-    Once releases started shipping a prebuilt client, that build came from CI,
-    which has no idea what anyone's Jellyfin address is, and installs quietly
-    lost it. Nobody noticed while their browser still remembered the address
-    from before; a private window, or a new device, had nothing to fall back on
-    and asked for it.
-
-    Read from the environment so an existing `.env` still works, and
-    overridable through the config file the dashboard writes.
-  */
   jellyfinServer: process.env.VITE_JELLYFIN_SERVER ?? '',
 }
 
@@ -43,12 +29,13 @@ export async function readConfig() {
   // Re-read at most every second: the proxy consults this on every request.
   if (cache && Date.now() - cachedAt < 1000) return cache
   let parsed = {}
-  if (existsSync(CONFIG_PATH)) {
-    try {
-      parsed = JSON.parse(await readFile(CONFIG_PATH, 'utf8'))
-    } catch {
-      // A corrupt file must not take the whole app down.
-      parsed = {}
+  try {
+    parsed = JSON.parse(await readFile(CONFIG_PATH, 'utf8'))
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error()
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      console.error('Cannot read Liteflix runtime configuration:', err.code ?? 'invalid JSON')
+      throw new Error('Cannot read Liteflix runtime configuration')
     }
   }
   cache = { ...DEFAULTS, ...parsed }
@@ -58,14 +45,20 @@ export async function readConfig() {
 
 export async function writeConfig(next) {
   const merged = { ...(await readConfig()), ...next }
-  await writeFile(CONFIG_PATH, `${JSON.stringify(merged, null, 2)}\n`, 'utf8')
+  const temp = CONFIG_PATH + '.' + randomUUID()
+  try {
+    await writeFile(temp, JSON.stringify(merged, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+    await rename(temp, CONFIG_PATH)
+  } finally {
+    await rm(temp, { force: true })
+  }
   cache = merged
   cachedAt = Date.now()
   return merged
 }
 
 /** Rejects anything that isn't a plain http(s) origin. */
-export function normalizeTarget(value) {
+export function normalizeTarget(value, keepPath = false) {
   if (typeof value !== 'string' || !value.trim()) return null
   let candidate = value.trim()
   // Only bare host:port gets a scheme prepended. Prefixing something that
@@ -83,15 +76,17 @@ export function normalizeTarget(value) {
     return null
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
-  return `${url.protocol}//${url.host}`
+  return url.origin + (keepPath ? url.pathname.replace(/\/+$/, '') : '')
 }
 
 /**
  * Returns the deployment's trusted Jellyfin origin used to authorize admin
  * requests. Never derived from caller-supplied request headers.
  */
-function getTrustedJellyfinServer(config) {
-  return normalizeTarget(process.env.JELLYFIN_TARGET ?? config?.jellyfinServer ?? '')
+export function getTrustedJellyfinServer(config) {
+  const address = process.env.JELLYFIN_TARGET?.trim() ||
+    process.env.VITE_JELLYFIN_SERVER?.trim() || config?.jellyfinServer
+  return normalizeTarget(address, true)
 }
 
 /**
@@ -100,7 +95,7 @@ function getTrustedJellyfinServer(config) {
  * bounced off-host.
  */
 export async function isJellyfinAdmin({ server, token }) {
-  const origin = normalizeTarget(server)
+  const origin = normalizeTarget(server, true)
   if (!origin || !token) return false
   try {
     const res = await fetch(`${origin}/Users/Me`, {
