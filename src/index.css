@@ -21,21 +21,12 @@
 @custom-variant short (@media (max-height: 600px));
 
 @theme {
-  --color-ink: #0a0a0b;
-  --color-ink-soft: #141416;
-  --color-ink-card: #1b1b1f;
-  /*
-    The ground the page itself is painted on, as distinct from `ink`.
-
-    They are the same colour in the dark theme, which is why one variable did
-    for both until now. They are not the same thing: `on-media` moves `ink` to
-    the dark palette for a subtree, and the hero's fade has to reach the ground
-    the *page* is on or it ends in a dark band across a light page. `page` is
-    deliberately not overridden by `on-media` for exactly that reason.
-  */
-  --color-page: #0a0a0b;
-  --color-accent: #e50914;
-  --color-accent-hot: #f6121d;
+  --color-ink: #020306;
+  --color-ink-soft: #070b14;
+  --color-ink-card: #0d1526;
+  --color-page: #020306;
+  --color-accent: #1677ff;
+  --color-accent-hot: #38b6ff;
 
   --font-sans: 'Inter var', 'Inter', ui-sans-serif, system-ui, -apple-system,
     'Segoe UI', Roboto, sans-serif;

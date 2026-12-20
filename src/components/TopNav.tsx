@@ -203,8 +203,12 @@ export function TopNav() {
           )}
         </div>
 
-        <Link to="/" className="shrink-0 text-xl font-black tracking-tight text-accent sm:text-2xl">
-          APOLLO
+        <Link to="/" className="shrink-0" aria-label="LiteFlix">
+          <img
+            src="/liteflix-logo.svg"
+            alt="LiteFlix"
+            className="block h-7 w-auto sm:h-8"
+          />
         </Link>
 
         {/* Scrolls rather than wraps, so a long library list can't push the

@@ -11,7 +11,7 @@
  * worth keeping is the part that differs.
  */
 
-export const APP_NAME = 'Apollo'
+export const APP_NAME = 'LiteFlix'
 
 /** Between the subject and the app name. Not a dash: titles contain dashes. */
 const SEPARATOR = ' · '
