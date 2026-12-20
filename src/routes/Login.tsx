@@ -90,18 +90,40 @@ export function Login() {
 
         <div className="mb-7 flex flex-col items-center" aria-hidden="true">
           <div
-            className="grid size-[50px] select-none place-items-center rounded-[12px] text-[17px] font-extrabold tracking-[0.1em]"
+            className="grid size-[56px] select-none place-items-center rounded-[14px]"
             style={{
-              color: '#d7eeff',
-              textShadow: '0 0 14px rgba(56,182,255,0.72)',
               background:
-                'linear-gradient(160deg, rgba(13,110,253,0.28), rgba(4,14,38,0.9))',
-              border: '1px solid rgba(72,174,255,0.55)',
+                'linear-gradient(160deg, rgba(13,110,253,0.22), rgba(4,14,38,0.92))',
+              border: '1px solid rgba(72,174,255,0.48)',
               boxShadow:
-                '0 0 26px rgba(13,110,253,0.35), inset 0 1px 0 rgba(160,222,255,0.45)',
+                '0 0 28px rgba(13,110,253,0.34), inset 0 1px 0 rgba(160,222,255,0.4)',
             }}
           >
-            LF
+            <svg viewBox="0 0 64 64" className="size-10">
+              <defs>
+                <linearGradient id="lfMarkGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#5bfbff" />
+                  <stop offset="28%" stopColor="#0d6efd" />
+                  <stop offset="75%" stopColor="#002b8f" />
+                  <stop offset="100%" stopColor="#16aaff" />
+                </linearGradient>
+                <filter id="lfMarkGlow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="2.2" result="b" />
+                  <feMerge>
+                    <feMergeNode in="b" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              <path
+                d="M19 10H31V42L47 40V51Q33 52 19 54Z"
+                fill="url(#lfMarkGrad)"
+                stroke="#42edff"
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+                filter="url(#lfMarkGlow)"
+              />
+            </svg>
           </div>
           <div
             className="mt-3 h-px w-[140px]"
