@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models'
+import { ForYou } from '../recommendations/client'
 import { Billboard } from '../components/Billboard'
 import { Row } from '../components/Row'
 import { AiringThisWeek } from '../components/AiringThisWeek'
@@ -252,6 +253,7 @@ export function Home() {
           onRetry={() => void nextUp.refetch()}
           shape="landscape"
         />
+        <ForYou trending={trending} recent={recentlyAdded} played={watchedAgain} favorites={favorites} />
         <AiringThisWeek />
         <Row
           title="Recently Added"

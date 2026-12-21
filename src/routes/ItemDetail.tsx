@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models'
+import { useRecommendedSimilar } from '../recommendations/client'
 import { Row } from '../components/Row'
 import { CheckIcon, PlayIcon, PlusIcon, ShuffleIcon, TrailerIcon, WatchedIcon } from '../components/icons'
 import { TrailerModal } from '../components/TrailerModal'
@@ -53,7 +54,7 @@ export function ItemDetail() {
   const itemQuery = useItem(itemId)
   const { data: item, isLoading } = itemQuery
   useDocumentTitle(pageTitle(item?.Name, item?.SeriesName))
-  const similar = useSimilar(itemId)
+  const similar = useRecommendedSimilar(itemId, useSimilar(itemId))
   const favorite = useToggleFavorite()
   const played = useTogglePlayed()
   const bulkPlayed = useBulkPlayed()
@@ -458,9 +459,9 @@ export function ItemDetail() {
         </section>
       )}
 
-      {similar.data && similar.data.length > 0 && (
+      {similar && similar.length > 0 && (
         <div className="mt-12">
-          <Row title="More Like This" items={similar.data} />
+          <Row title="More Like This" items={similar} />
         </div>
       )}
 

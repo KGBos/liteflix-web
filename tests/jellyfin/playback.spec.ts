@@ -164,10 +164,11 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
   expect(await frame(reopened)).toBeGreaterThan(encoded)
   await reopened.context().close()
 
-  const baseline = Boolean(process.env.LITEFLIX_COMPARE_BASELINE)
+  // Direct Play priority is now on main. Both the candidate and its base
+  // must pass the same playback contract.
   const scenarios = [
     { name: 'Fast', probe: 0, direct: true },
-    { name: 'Failed', probe: 'fail' as const, direct: !baseline },
+    { name: 'Failed', probe: 'fail' as const, direct: true },
     { name: 'Slow', probe: 950, direct: false },
     { name: 'Manual', probe: 'fail' as const, cap: 4_000_000, direct: false },
     { name: 'Recovery', probe: 'fail' as const, rejectOriginal: true, direct: false },
@@ -214,10 +215,9 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
         if (scenario.cap) expect(caps).toEqual([scenario.cap])
         if (scenario.name === 'Slow') expect(caps[0]).toBeLessThan(8_000_000)
         if (scenario.name === 'Failed' || scenario.name === 'Recovery') {
-          expect(caps).toEqual(baseline ? [8_000_000] :
-            scenario.name === 'Recovery' ? [120_000_000, 8_000_000] : [120_000_000])
+          expect(caps).toEqual(scenario.name === 'Recovery' ? [120_000_000, 8_000_000] : [120_000_000])
         }
-        if (scenario.rejectOriginal) expect(originalRequests > 0).toBe(!baseline)
+        if (scenario.rejectOriginal) expect(originalRequests).toBeGreaterThan(0)
       } finally {
         await candidate.context().close()
       }
