@@ -7,6 +7,7 @@ import { useApi } from '../lib/auth'
 import { errorText } from '../lib/api'
 import { useItem, useMediaSegments } from '../lib/queries'
 import {
+  NoPlayableStreamError,
   resolveFirstEpisode,
   resolvePlayableItem,
   resolveSiblingEpisodes,
@@ -316,6 +317,14 @@ export function Player() {
     retry: false,
   })
   const plan: StreamPlan | null = streamQuery.data ?? null
+  const retryNegotiation = uncappedStart && streamQuery.error instanceof NoPlayableStreamError
+
+  useEffect(() => {
+    if (retryNegotiation && item?.Id) {
+      setAutoDrop({ itemId: item.Id, bps: FALLBACK_BPS, startup: true })
+    }
+  }, [item?.Id, retryNegotiation])
+
 
   const segments = useMediaSegments(item?.Id ?? undefined)
 
@@ -1524,7 +1533,7 @@ export function Player() {
     a film. The strings `error` holds are already written for this screen, so
     they pass through untouched.
   */
-  const queryError = playable.error ?? streamQuery.error ?? null
+  const queryError = playable.error ?? (retryNegotiation ? null : streamQuery.error) ?? null
   const failure =
     error ?? (queryError ? errorText(queryError, "This title could not be played.") : null)
 

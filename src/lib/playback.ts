@@ -135,6 +135,8 @@ export function withoutBurnedInSubtitles(url: string): string {
   }
 }
 
+export class NoPlayableStreamError extends Error {}
+
 /**
  * Asks the server how to play an item, then mirrors jellyfin-web's resolution
  * order: original file first, then the stream Jellyfin negotiated.
@@ -166,7 +168,7 @@ export async function resolveStream(
     (opts.mediaSourceId
       ? info.MediaSources?.find((s) => s.Id === opts.mediaSourceId)
       : undefined) ?? info.MediaSources?.[0]
-  if (!source) throw new Error('The server returned no playable media source for this item.')
+  if (!source) throw new NoPlayableStreamError('The server returned no playable media source for this item.')
 
   const base = {
     mediaSource: source,
@@ -213,7 +215,7 @@ export async function resolveStream(
     }
   }
 
-  throw new Error('This item cannot be played by this client.')
+  throw new NoPlayableStreamError('This item cannot be played by this client.')
 }
 
 export function subtitleTracks(
