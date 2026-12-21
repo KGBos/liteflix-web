@@ -86,7 +86,9 @@ no longer need them.
 
 The three app hooks are in `Home.tsx`, `ItemDetail.tsx` and `Settings.tsx`.
 The engine and browser helpers live in their own directories. CI adds the
-worker unit-test command to the existing workflow. Preserve the upstream
+worker unit-test command to the existing workflow. The Direct Play comparison
+asserts the same playback contract on the candidate and its base now that
+Direct Play priority has landed on main. Preserve the upstream
 history when updating. If these hooks conflict, retain Apollo's route and
 query behavior and reapply the small component calls against the updated
 query results. Verify that the recommendation rows still consume queries
