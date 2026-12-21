@@ -24,8 +24,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - run: npm run test:jellyfin
+        id: jellyfin
       - name: Measure Direct Play on the base revision
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.jellyfin.outcome != 'skipped' }}
         run: |
           baseline_dir="$(mktemp -d)"
           git archive HEAD^1 | tar -x -C "$baseline_dir"

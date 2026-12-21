@@ -143,8 +143,12 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
   const reopened = await signIn()
   await reopened.getByRole('button', { name: 'Resume ' + title, exact: true }).click()
   await reopened.waitForURL('**/watch/' + id)
-  const resumed = await frame(reopened)
-  expect(resumed).toBeGreaterThan(pausedAt - 0.5)
+  // Chromium can present the initial decoded frame before the resume seek takes effect.
+  let resumed = 0
+  await expect.poll(async () => {
+    resumed = await frame(reopened)
+    return resumed
+  }, { timeout: 3_000 }).toBeGreaterThan(pausedAt - 0.5)
   expect(resumed).toBeLessThan(pausedAt + 2)
   expect(await frame(reopened)).toBeGreaterThan(resumed)
 
