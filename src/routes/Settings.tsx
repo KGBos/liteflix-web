@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
+import { RecommendationSettings } from '../recommendations/client'
 import { Link } from 'react-router-dom'
 import { accountsToOffer, loadAccounts } from '../lib/accounts'
 import { useAuth } from '../lib/auth'
@@ -120,6 +121,10 @@ export function Settings() {
         </Row>
       </Section>
 
+
+      <Section title="Offline recommendations">
+        <RecommendationSettings />
+      </Section>
 
       <Section title="Playback">
         <Row
