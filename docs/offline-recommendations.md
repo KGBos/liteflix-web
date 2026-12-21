@@ -39,21 +39,14 @@ Use an already present image such as `liteflix-bge-local` and give the invoking
 user write access to the empty output directory. Run from the checkout root.
 
 ```bash
-docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
-  --security-opt=no-new-privileges --user "$(id -u):$(id -g)" \
-  --tmpfs /tmp:rw,noexec,nosuid,size=128m -e HF_HOME=/tmp/hf -e OMP_NUM_THREADS=2 \
-  --mount "type=bind,source=$PWD/recommendations,target=/worker,readonly" \
-  --mount "type=bind,source=$MODEL_DIR,target=/model,readonly" \
-  --mount "type=bind,source=$INPUT_DIR,target=/input,readonly" \
-  --mount "type=bind,source=$OUTPUT_DIR,target=/output" \
-  --entrypoint python liteflix-bge-local -B /worker/worker.py \
-  --model-dir /model --input-dir /input --output-dir /output
+MODEL_DIR="$MODEL_DIR" INPUT_DIR="$INPUT_DIR" OUTPUT_DIR="$OUTPUT_DIR" \
+  bash recommendations/run-container.sh
 ```
 
 Use dedicated staging directories without a media mount, container socket,
 symlinks or other host data. CPU mode is the default. Where CUDA is already
-available to an isolated container, expose the GPU and add `--cuda` after the
-worker arguments. The worker falls back to CPU if CUDA is unavailable or
+available to an isolated container, adapt the script's Docker command to expose
+the GPU and pass `--cuda` to the worker. The worker falls back to CPU if CUDA is unavailable or
 fails. Run one worker at a time per output directory. Use the same output
 directory for subsequent exports from the same browser profile so only
 changed titles are embedded. The state and index contain vectors or opaque
@@ -77,6 +70,10 @@ changed-only updates using generated text.
 LITEFLIX_BGE_MODEL_DIR=/model python3 -B -m unittest discover -s recommendations
 ```
 
+Pull requests that change the worker or this guide also stage the pinned public
+model and a CPU image on a disposable CI runner. CI runs the same container
+command on synthetic titles and checks the ranking and unchanged-input reuse.
+
 Select **Disable recommendations** for immediate rollback. Signing out or
 switching users also clears the local upload and its scope with the existing
 device session cleanup. Remove the staged export and worker output when you
@@ -85,8 +82,7 @@ no longer need them.
 ## Apollo updates
 
 The three app hooks are in `Home.tsx`, `ItemDetail.tsx` and `Settings.tsx`.
-The engine and browser helpers live in their own directories. CI adds the
-worker unit-test command to the existing workflow. The Direct Play comparison
+The engine and browser helpers live in their own directories. The Direct Play comparison
 asserts the same playback contract on the candidate and its base now that
 Direct Play priority has landed on main. Preserve the upstream
 history when updating. If these hooks conflict, retain Apollo's route and

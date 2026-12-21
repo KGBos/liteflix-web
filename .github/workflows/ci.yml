@@ -33,3 +33,7 @@ jobs:
           git archive HEAD^1 | tar -x -C "$baseline_dir"
           ln -s "$PWD/node_modules" "$baseline_dir/node_modules"
           LITEFLIX_COMPARE_BASELINE="$baseline_dir" npm run test:jellyfin
+      - name: Verify the offline worker container on CPU
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 8
+        run: bash recommendations/check-container.sh
