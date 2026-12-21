@@ -5,7 +5,7 @@ import type {
   MediaStream,
 } from '@jellyfin/sdk/lib/generated-client/models'
 import { JellyfinApi } from '../api'
-import { pickPlayableEpisode, subtitleTracks, withoutBurnedInSubtitles } from '../playback'
+import { pickPlayableEpisode, resolveStream, subtitleTracks, withoutBurnedInSubtitles } from '../playback'
 
 const TICK = 10_000_000
 const ep = (id: string, opts: { played?: boolean; pct?: number } = {}): BaseItemDto =>
@@ -133,5 +133,30 @@ describe('withoutBurnedInSubtitles', () => {
   it('hands back anything it cannot parse, rather than breaking playback', () => {
     expect(withoutBurnedInSubtitles('not a url')).toBe('not a url')
     expect(withoutBurnedInSubtitles('')).toBe('')
+  })
+})
+
+describe('resolveStream negotiation', () => {
+  const source = {
+    Id: 'source',
+    Container: 'mkv',
+    SupportsDirectStream: true,
+    TranscodingUrl: '/videos/movie/master.m3u8?VideoCodec=h264',
+    TranscodingSubProtocol: 'hls' as const,
+  }
+
+  it('uses the server-negotiated remux instead of downloading the original container', async () => {
+    const api = new JellyfinApi({ server: 'http://s', userId: 'u', userName: 'D', token: 't' })
+    api.playbackInfo = async () => ({ MediaSources: [source] })
+    const plan = await resolveStream(api, 'movie')
+    expect(plan).toMatchObject({ isHls: true, url: 'http://s/videos/movie/master.m3u8?VideoCodec=h264' })
+  })
+
+  it('uses the original file only when Jellyfin confirms direct play', async () => {
+    const api = new JellyfinApi({ server: 'http://s', userId: 'u', userName: 'D', token: 't' })
+    api.playbackInfo = async () => ({ MediaSources: [{ ...source, SupportsDirectPlay: true }] })
+    const plan = await resolveStream(api, 'movie')
+    expect(plan.playMethod).toBe('DirectPlay')
+    expect(plan.url).toContain('static=true')
   })
 })

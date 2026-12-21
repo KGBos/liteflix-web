@@ -10,17 +10,18 @@ function media(name: string) {
   return fileURLToPath(new URL('./media/' + name, import.meta.url))
 }
 
-async function mockJellyfin(context: BrowserContext, hls = false) {
+async function mockJellyfin(context: BrowserContext, hls = false, rejectUncapped = false) {
+  const requestedCaps: number[] = []
   let position = 0
   let failedSegments = 0
   let segmentUnavailable = hls
 
-  await context.addInitScript(({ server }) => {
+  await context.addInitScript(({ server, maxBitrate }) => {
     localStorage.setItem('liteflix.session', JSON.stringify({
       server, userId: 'viewer', userName: 'Test Viewer', token: 'fixture-token',
     }))
-    localStorage.setItem('liteflix.settings', JSON.stringify({ maxBitrate: 120_000_000 }))
-  }, { server: origin + '/jellyfin' })
+    localStorage.setItem('liteflix.settings', JSON.stringify({ maxBitrate }))
+  }, { server: origin + '/jellyfin', maxBitrate: rejectUncapped ? 0 : 120_000_000 })
   await context.routeWebSocket('**/*', () => {})
   await context.route('**/*', async route => {
     const url = new URL(route.request().url())
@@ -35,7 +36,13 @@ async function mockJellyfin(context: BrowserContext, hls = false) {
         UserData: { PlaybackPositionTicks: position },
       } })
     }
+    if (path === '/Playback/BitrateTest' && rejectUncapped) return route.abort()
     if (path === '/Items/movie/PlaybackInfo') {
+      const cap = route.request().postDataJSON().MaxStreamingBitrate
+      requestedCaps.push(cap)
+      if (rejectUncapped && cap !== 8_000_000) {
+        return route.fulfill({ json: { MediaSources: [] } })
+      }
       return route.fulfill({ json: {
         PlaySessionId: 'playback',
         MediaSources: [hls ? {
@@ -80,6 +87,7 @@ async function mockJellyfin(context: BrowserContext, hls = false) {
   })
 
   return {
+    requestedCaps,
     position: () => position / ticksPerSecond,
     failedSegments: () => failedSegments,
     restoreNetwork: () => { segmentUnavailable = false },
@@ -125,10 +133,14 @@ test('plays decoded frames, displays subtitles, seeks and resumes in a new tab',
 
   const reopened = await context.newPage()
   await reopened.goto(watch)
-  const resumed = await presentedFrame(reopened)
-  expect(resumed.time).toBeGreaterThan(pausedAt - 0.5)
-  expect(resumed.time).toBeLessThan(pausedAt + 2)
-  expect((await presentedFrame(reopened)).time).toBeGreaterThan(resumed.time)
+  // The decoder can present a frame at zero before the resume seek takes effect.
+  let resumed = 0
+  await expect.poll(async () => {
+    resumed = (await presentedFrame(reopened)).time
+    return resumed
+  }, { timeout: 3_000 }).toBeGreaterThan(pausedAt - 0.5)
+  expect(resumed).toBeLessThan(pausedAt + 2)
+  expect((await presentedFrame(reopened)).time).toBeGreaterThan(resumed)
 })
 
 test('continues HLS playback after a media segment request loses its connection', async ({ context, page }) => {
@@ -140,4 +152,13 @@ test('continues HLS playback after a media segment request loses its connection'
 
   jellyfin.restoreNetwork()
   await expect.poll(async () => (await presentedFrame(page)).time, { timeout: 15_000 }).toBeGreaterThan(5)
+})
+
+
+test('retries once at 8 Mbps when Auto gets no playable source after a failed probe', async ({ context, page }) => {
+  const jellyfin = await mockJellyfin(context, false, true)
+  await page.goto(watch)
+  const first = await presentedFrame(page)
+  expect((await presentedFrame(page)).time).toBeGreaterThan(first.time)
+  expect(jellyfin.requestedCaps).toEqual([120_000_000, 8_000_000])
 })

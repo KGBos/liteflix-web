@@ -8,9 +8,11 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -22,3 +24,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - run: npm run test:jellyfin
+        id: jellyfin
+      - name: Measure Direct Play on the base revision
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.jellyfin.outcome != 'skipped' }}
+        run: |
+          baseline_dir="$(mktemp -d)"
+          git archive HEAD^1 | tar -x -C "$baseline_dir"
+          ln -s "$PWD/node_modules" "$baseline_dir/node_modules"
+          LITEFLIX_COMPARE_BASELINE="$baseline_dir" npm run test:jellyfin

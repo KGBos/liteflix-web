@@ -105,10 +105,11 @@ function playable(track: SubtitleTrack): boolean {
  * English subtitles wants the full dialogue, so a full track beats a forced
  * one; a forced one is still better than nothing when it is all there is.
  */
-function score(track: SubtitleTrack): number {
+function score(track: SubtitleTrack, preferText = false): number {
   let value = 0
   if (!track.isForced) value += 2
   if (track.isDefault) value += 1
+  if (preferText && track.url) value += 0.5
   return value
 }
 
@@ -162,7 +163,7 @@ export function pickSubtitleTrack({
     const matching = usable.filter((s) => languagesMatch(s.language, wanted))
     if (matching.length > 0) {
       let best = matching[0]
-      for (const track of matching) if (score(track) > score(best)) best = track
+      for (const track of matching) if (score(track, true) > score(best, true)) best = track
       return best.index
     }
     /*

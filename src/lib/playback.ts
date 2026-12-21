@@ -135,9 +135,11 @@ export function withoutBurnedInSubtitles(url: string): string {
   }
 }
 
+export class NoPlayableStreamError extends Error {}
+
 /**
  * Asks the server how to play an item, then mirrors jellyfin-web's resolution
- * order: direct play > direct stream > transcode.
+ * order: original file first, then the stream Jellyfin negotiated.
  */
 export async function resolveStream(
   api: JellyfinApi,
@@ -166,7 +168,7 @@ export async function resolveStream(
     (opts.mediaSourceId
       ? info.MediaSources?.find((s) => s.Id === opts.mediaSourceId)
       : undefined) ?? info.MediaSources?.[0]
-  if (!source) throw new Error('The server returned no playable media source for this item.')
+  if (!source) throw new NoPlayableStreamError('The server returned no playable media source for this item.')
 
   const base = {
     mediaSource: source,
@@ -175,7 +177,7 @@ export async function resolveStream(
     audio: audioTracks(source),
   }
 
-  if (source.SupportsDirectPlay || source.SupportsDirectStream) {
+  if (source.SupportsDirectPlay) {
     const container = source.Container ?? 'mp4'
     const url = api.authedUrl(`/Videos/${itemId}/stream.${container}`, {
       static: true,
@@ -187,14 +189,15 @@ export async function resolveStream(
       ...base,
       url,
       isHls: false,
-      playMethod: source.SupportsDirectPlay ? 'DirectPlay' : 'DirectStream',
+      playMethod: 'DirectPlay',
       // Direct playback keeps the original timeline, so we seek instead of offsetting.
       startOffsetSeconds: 0,
     }
   }
 
-  if (source.SupportsTranscoding && source.TranscodingUrl) {
-    // TranscodingUrl is server-relative and already carries its own auth + params.
+  if ((source.SupportsTranscoding || source.SupportsDirectStream) && source.TranscodingUrl) {
+    // Jellyfin also uses this URL to remux or convert audio while copying video.
+    // A static file URL would bypass the negotiated stream and its track choices.
     const built = new URL(source.TranscodingUrl.replace(/^\//, ''), `${api.server}/`).toString()
     /*
       Nobody asked for a burned-in track, so make sure there is not one. The
@@ -212,7 +215,7 @@ export async function resolveStream(
     }
   }
 
-  throw new Error('This item cannot be played by this client.')
+  throw new NoPlayableStreamError('This item cannot be played by this client.')
 }
 
 export function subtitleTracks(

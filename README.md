@@ -704,6 +704,13 @@ there can make the server unreachable from this page.
 
 ## Playback
 
+Auto asks Jellyfin for the original stream when the measured connection can
+carry it. If the speed probe gives no usable reading, Auto first tries the
+stream Jellyfin selects without guessing a lower cap. A failed start gets one
+retry at 8 Mbps. Manual limits and measured Auto limits still apply, as do
+Jellyfin's playback policies. When original playback is incompatible, Jellyfin
+can remux, convert audio, or encode video as needed.
+
 `/watch/:itemId` accepts any id. Rows and the hero hand over whatever they were
 showing — often a **Series** — so `resolvePlayableItem()` steps down to a real
 episode first (next-up, else the first episode). Asking the server for
