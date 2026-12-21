@@ -1,3 +1,4 @@
+import locationPattern from '../../recommendations/location-pattern.json'
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models'
 import { buildTasteProfile, scoreMatch } from '../lib/taste'
 
@@ -7,6 +8,7 @@ export const MAX_BYTES = 512 * 1024
 export const MAX_AGE = 7 * 24 * 60 * 60 * 1000
 const ID = /^[a-f0-9]{32}$/i
 const SCOPE = /^[a-f0-9]{32}$/i
+const LOCATION = new RegExp(locationPattern, 'i')
 const EXPORT_QUERIES = new Set(['trending', 'recentlyAdded'])
 type Neighbour = [string, number]
 export interface Index {
@@ -65,7 +67,7 @@ function titles(items: readonly BaseItemDto[]) {
 
 function clean(value: unknown, limit: number): string {
   // Metadata is free-form. Drop strings that look like URLs or filesystem locations.
-  if (typeof value !== 'string' || /(?:\b[a-z]+:\/\/|\bwww\.|[a-z]:\\|\\\\|(?:^|\s)\/\S|\S+[\\/]\S+\.(?:mkv|mp4|avi|mov|webm|m3u8|ts|srt|ass)\b)/i.test(value)) return ''
+  if (typeof value !== 'string' || LOCATION.test(value)) return ''
   return Array.from(value.trim()).slice(0, limit).join('')
 }
 

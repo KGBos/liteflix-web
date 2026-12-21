@@ -19,8 +19,7 @@ MODEL_FILES = ("config.json", "tokenizer.json", "tokenizer_config.json",
                "special_tokens_map.json", "pytorch_model.bin")
 ID = re.compile(r"[a-fA-F0-9]{32}")
 LOCATION = re.compile(
-    r"(?:\b[a-z]+://|\bwww\.|[a-z]:\\|\\\\|(?:^|\s)/\S"
-    r"|\S+[\\/]\S+\.(?:mkv|mp4|avi|mov|webm|m3u8|ts|srt|ass)\b)", re.I
+    json.loads(Path(__file__).with_name("location-pattern.json").read_text(encoding="utf-8")), re.I
 )
 
 

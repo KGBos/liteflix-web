@@ -1,0 +1,12 @@
+{
+  "blocked": [
+    "A rescue scene (/media/review-fixture) ends abruptly.",
+    "A rescue scene [\/media/review-fixture] ends abruptly.",
+    "A rescue scene “/media/review-fixture” ends abruptly.",
+    "A rescue scene at /media/review-fixture ends abruptly."
+  ],
+  "allowed": [
+    "A rescue scene (a lunar crater) ends abruptly.",
+    "A sci-fi/drama synopsis can contain an ordinary slash."
+  ]
+}

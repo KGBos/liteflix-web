@@ -67,6 +67,15 @@ class WorkerTests(unittest.TestCase):
             supplied.write_text(json.dumps(packet([title(A, "Synthetic")])))
             self.assertEqual(open_regular(supplied, 1024)["items"][0]["id"], A)
 
+    def test_shared_location_cases(self):
+        cases = json.loads(Path(__file__).with_name("location-cases.json").read_text())
+        for overview in cases["blocked"]:
+            with self.subTest(overview=overview), self.assertRaises(ValueError):
+                metadata(packet([{**title(A, "Synthetic"), "overview": overview}]), NOW)
+        for overview in cases["allowed"]:
+            with self.subTest(overview=overview):
+                self.assertIn(overview, metadata(packet([{**title(A, "Synthetic"), "overview": overview}]), NOW)[A])
+
     @unittest.skipUnless(os.environ.get("LITEFLIX_BGE_MODEL_DIR"), "requires separately staged BGE-M3")
     def test_real_model_ranking_and_incremental_update(self):
         model = Path(os.environ["LITEFLIX_BGE_MODEL_DIR"])
