@@ -182,11 +182,21 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
       const caps: number[] = []
       let hls = false
       let originalRequests = 0
+      let successfulOriginal = false
+      candidate.on('response', response => {
+        const url = new URL(response.url())
+        if (url.origin === server && response.ok() && url.searchParams.get('static') === 'true') {
+          successfulOriginal = true
+        }
+      })
       candidate.on('request', request => {
         const url = new URL(request.url())
-        if (url.origin !== server || !url.pathname.toLowerCase().includes(movieId!.toLowerCase())) return
-        if (url.pathname.endsWith('/PlaybackInfo')) caps.push(request.postDataJSON().MaxStreamingBitrate)
-        if (url.pathname.endsWith('/master.m3u8')) hls = true
+        if (url.origin !== server) return
+        // Only one item plays in this fresh context. Playlist URLs may use a media-source ID.
+        if (/\.m3u8$/i.test(url.pathname)) hls = true
+        if (/\/PlaybackInfo$/i.test(url.pathname) && url.pathname.toLowerCase().includes(movieId!.toLowerCase())) {
+          caps.push(request.postDataJSON().MaxStreamingBitrate)
+        }
         if (url.searchParams.get('static') === 'true') originalRequests += 1
       })
       try {
@@ -197,10 +207,10 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
         await expect.poll(() => frame(candidate)).toBeGreaterThan(first + 1)
         const stalls = Number(await candidate.locator('video').getAttribute('data-stalls') ?? 0)
         console.log('Jellyfin comparison ' + JSON.stringify({
-          scenario: scenario.name, direct: !hls && originalRequests > 0, hls, caps, originalRequests, startupMs, stalls,
+          scenario: scenario.name, direct: successfulOriginal, hls, caps, originalRequests, startupMs, stalls,
         }))
-        expect(hls).toBe(!scenario.direct)
-        if (scenario.direct) expect(originalRequests).toBeGreaterThan(0)
+        expect(successfulOriginal).toBe(scenario.direct)
+        if (scenario.direct) expect(hls).toBe(false)
         if (scenario.cap) expect(caps).toEqual([scenario.cap])
         if (scenario.name === 'Slow') expect(caps[0]).toBeLessThan(8_000_000)
         if (scenario.name === 'Failed' || scenario.name === 'Recovery') {
