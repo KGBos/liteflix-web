@@ -61,7 +61,7 @@ ffmpeg -f lavfi -i testsrc2=size=1440x1080:rate=24 -f lavfi -i sine=frequency=50
   -minrate 8250k -maxrate 8250k -bufsize 8250k -x264-params nal-hrd=cbr \
   -c:a aac -b:a 160k '/movies/DP Fast.mp4'
 for scenario in Failed Slow Manual Recovery; do
-  ln "$tmp/media/DP Fast.mp4" "$tmp/media/DP $scenario.mp4"
+  cp "$tmp/media/DP Fast.mp4" "$tmp/media/DP $scenario.mp4"
 done
 ffmpeg -i '/movies/DP Fast.mp4' -c copy '/movies/DP Remux.mkv'
 ffmpeg -i '/movies/DP Fast.mp4' -c:v copy -c:a pcm_s16le '/movies/DP Audio.mkv'
