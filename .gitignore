@@ -37,3 +37,5 @@ liteflix.runtime.json
 # Scratch screenshots from browser verification runs. They belong in the job
 # scratchpad, not in the repository — a merge swept a batch of them in once.
 /*.png
+
+/test-results/
