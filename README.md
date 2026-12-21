@@ -352,6 +352,16 @@ The tests start the local app with simulated Jellyfin responses and generated
 video. They check presented frames, seeking, active WebVTT subtitles, resume in
 a new tab, and HLS recovery after an interrupted segment download.
 
+Every pull request also runs a disposable Jellyfin integration test. To run it
+on a Linux host with Docker, after installing the browser dependencies, use
+`npm run test:jellyfin`. It pulls the pinned official image and starts Jellyfin
+on an internal Docker network with memory-backed server state and generated
+credentials. Chromium signs in through the app, browses the local sample movies,
+plays and seeks with subtitles, and resumes in a fresh browser context after
+Jellyfin reports the saved position. It also plays a separate MPEG-2 fixture
+over HLS and checks Jellyfin's FFmpeg log for a software encode. The runner
+removes the container, network, and temporary media when it exits.
+
 ## Failure handling
 
 An `ErrorBoundary` wraps the routes *and*, separately, the nav — so a screen
