@@ -97,6 +97,10 @@ docker compose up -d --build
 The named volume keeps `liteflix.runtime.json` — and therefore the Jellyseerr
 address — across rebuilds.
 
+Each release from v1.21.0 on is also published as
+`ghcr.io/kgbos/liteflix-web:<tag>` for amd64 and arm64. The release workflow's
+summary gives the tag with its digest, so a server can pin the exact image.
+
 #### Proxmox: one command
 
 Run this on the **Proxmox host** with Git installed. The installer checks
