@@ -15,7 +15,7 @@ async function initialize(request: APIRequestContext, name: string, password: st
     const response = await request.fetch(server + path, {
       method: data === undefined ? 'GET' : 'POST',
       data,
-      headers: token ? { 'X-Emby-Token': token } : undefined,
+      headers: token ? { Authorization: `MediaBrowser Token="${token}"` } : undefined,
       timeout: 5_000,
       maxRedirects: 0,
     })
@@ -49,8 +49,14 @@ async function initialize(request: APIRequestContext, name: string, password: st
   await expect.poll(async () => {
     const data = await api('/Items?Recursive=true&IncludeItemTypes=Movie&UserId=' + User.Id, undefined, AccessToken)
     for (const movie of data.Items) movieIds.set(movie.Name, movie.Id)
+    // Jellyfin 12 scans on first start and can drop a scan asked for meanwhile, so ask again once idle.
+    if (movieIds.size === 0) {
+      const tasks = await api('/ScheduledTasks', undefined, AccessToken)
+      const scan = tasks.find((task: { Key: string }) => task.Key === 'RefreshLibrary')
+      if (scan?.State === 'Idle') await api('/ScheduledTasks/Running/' + scan.Id, {}, AccessToken)
+    }
     return movieIds.size
-  }, { timeout: 60_000 }).toBe(9)
+  }, { timeout: 60_000, intervals: [2_000] }).toBe(9)
 
   async function savedPosition(id: string) {
     const item = await api('/Items/' + id + '?userId=' + User.Id, undefined, AccessToken)
@@ -77,6 +83,7 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
   const password = randomBytes(24).toString('base64url')
   const { movieIds, savedPosition } = await initialize(request, username, password)
 
+  const liveUpdates = new Set<Page>()
   async function signIn(scenario?: { probe: number | 'fail'; cap?: number; rejectOriginal?: boolean }) {
     const context = await browser.newContext({ baseURL, serviceWorkers: 'block' })
     await context.route('**/*', route => {
@@ -108,6 +115,9 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
       }
     }
     const page = await context.newPage()
+    page.on('websocket', socket => {
+      if (new URL(socket.url()).pathname === '/socket') socket.on('framereceived', () => liveUpdates.add(page))
+    })
     await page.goto('/')
     await page.getByLabel('Username').fill(username)
     await page.getByLabel('Password', { exact: true }).fill(password)
@@ -117,6 +127,8 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
   }
 
   const page = await signIn()
+  // The base revision predates Jellyfin 12's token spelling, so only the candidate has to connect.
+  if (!process.env.LITEFLIX_COMPARE_BASELINE) await expect.poll(() => liveUpdates.has(page)).toBe(true)
   await playMovie(page, title)
   const id = new URL(page.url()).pathname.split('/').at(-1)!
   const first = await frame(page)

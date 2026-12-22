@@ -24,7 +24,7 @@ const RECONNECT_MAX_MS = 30_000
 export function socketUrl(session: Pick<Session, 'server' | 'token'>): string {
   const url = new URL('socket', session.server.replace(/\/?$/, '/'))
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-  url.searchParams.set('api_key', session.token)
+  url.searchParams.set('ApiKey', session.token)
   url.searchParams.set('deviceId', deviceId())
   return url.toString()
 }

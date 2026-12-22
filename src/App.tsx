@@ -29,6 +29,7 @@ import { YearRecap } from './routes/YearRecap'
 import { RecapStory } from './routes/RecapStory'
 import { PlaylistDetail } from './routes/PlaylistDetail'
 import { Person } from './routes/Person'
+import { NotFound } from './routes/NotFound'
 
 // hls.js is ~500 kB and only the player needs it, so keep it out of the entry chunk.
 const Player = lazyWithReload(() =>
@@ -237,7 +238,11 @@ export default function App() {
           <Route path="/settings" element={<Settings />} />
           {/* Admin gates on the user's policy internally, not on the route. */}
           <Route path="/admin" element={<Admin />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          {/* Addresses people arrive on: signing in leaves /login in the bar,
+              and Jellyfin's own client lives under /web. */}
+          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="/web/*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
 

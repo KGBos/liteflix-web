@@ -9,6 +9,7 @@ Jellyfin REST API and runs alongside (or instead of) the official web UI.
 Built against **Jellyfin 10.11.8**, with endpoints verified against that server's
 own OpenAPI document — which matters, because 10.11 removed the legacy
 `/Users/{userId}/...` routes that older documentation still describes.
+CI plays real media through **Jellyfin 12.4** on every pull request.
 
 ![Liteflix home screen — a full-bleed hero with Continue Watching below it](docs/screenshots/home.webp)
 

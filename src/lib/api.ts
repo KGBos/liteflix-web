@@ -360,9 +360,13 @@ export class JellyfinApi {
     return buildUrl(this.session.server, path, query)
   }
 
-  /** Appends the token as a query param — for <img>/<video> src, which can't set headers. */
+  /**
+   * Appends the token as a query param — for <img>/<video> src, which can't set headers.
+   *
+   * `ApiKey`, not the older `api_key`: Jellyfin 12 answers that spelling with a 401.
+   */
   authedUrl(path: string, query: Query = {}) {
-    return this.url(path, { ...query, api_key: this.session.token })
+    return this.url(path, { ...query, ApiKey: this.session.token })
   }
 
   async request<T>(path: string, init: RequestInit & { query?: Query } = {}): Promise<T> {
