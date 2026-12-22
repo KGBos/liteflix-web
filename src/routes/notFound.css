@@ -1,0 +1,112 @@
+/* The film strip on the 404 page. Its middle frame, the zero, is a countdown leader. */
+.not-found {
+  --frame: clamp(5.25rem, 24vw, 13rem);
+}
+
+.not-found-beam {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 60% 45% at 50% 38%,
+    color-mix(in srgb, var(--color-accent) 32%, transparent),
+    transparent
+  );
+  animation: not-found-flicker 5s linear infinite;
+}
+
+.not-found-strip {
+  position: relative;
+  display: flex;
+  gap: calc(var(--frame) * 0.05);
+  padding: calc(var(--frame) * 0.17) calc(var(--frame) * 0.06);
+  background: #05070d;
+  border-radius: 0.5rem;
+  rotate: -3deg;
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.5);
+}
+
+/* Sprocket holes: fifteen, evenly spaced across a strip 3.22 frames wide. */
+.not-found-strip::before,
+.not-found-strip::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: calc(var(--frame) * 0.08);
+  background: linear-gradient(
+      90deg,
+      transparent 27%,
+      rgb(255 255 255 / 0.75) 0 73%,
+      transparent 0
+    )
+    0 0 / calc(100% / 15) 100%;
+}
+
+.not-found-strip::before {
+  top: calc(var(--frame) * 0.045);
+}
+
+.not-found-strip::after {
+  bottom: calc(var(--frame) * 0.045);
+}
+
+.not-found-frame {
+  display: grid;
+  place-items: center;
+  width: var(--frame);
+  aspect-ratio: 1 / 1.1;
+  overflow: hidden;
+  border-radius: calc(var(--frame) * 0.04);
+  background: linear-gradient(160deg, #0f2a5c, #071128);
+}
+
+.not-found-digit {
+  font-size: calc(var(--frame) * 0.98);
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 0 calc(var(--frame) * 0.22) var(--color-accent-hot);
+}
+
+.not-found-leader {
+  position: relative;
+  width: 78%;
+  aspect-ratio: 1;
+  border: calc(var(--frame) * 0.045) solid #fff;
+  border-radius: 50%;
+  background:
+    linear-gradient(#fff 0 0) center / 100% 2px no-repeat,
+    linear-gradient(#fff 0 0) center / 2px 100% no-repeat;
+  box-shadow: 0 0 calc(var(--frame) * 0.2) var(--color-accent);
+}
+
+.not-found-leader::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(rgb(56 182 255 / 0.65) 25%, transparent 0);
+  animation: not-found-sweep 2s linear infinite;
+}
+
+@keyframes not-found-sweep {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes not-found-flicker {
+  0%,
+  46%,
+  54%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.82;
+  }
+}
+
+:root[data-motion='reduced'] .not-found-beam,
+:root[data-motion='reduced'] .not-found-leader::before {
+  animation: none;
+}
