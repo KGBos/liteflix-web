@@ -2,12 +2,15 @@
 # it and proxies Jellyseerr. The server is what makes the Jellyseerr address
 # editable from the dashboard, so this is not a static-only image.
 
-FROM node:22-alpine AS build
+# The bundle is the same on every CPU, so it is built once on the builder's own
+# platform. The runtime stage only copies files, so a multi-platform build
+# needs no emulation.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+RUN npm run build && mkdir -p /config
 
 FROM node:22-alpine AS runtime
 WORKDIR /app
@@ -27,7 +30,7 @@ COPY --from=build /app/package.json ./package.json
 
 # Holds liteflix.runtime.json — mount it to keep the Jellyseerr address across
 # container rebuilds.
-RUN mkdir -p /config
+COPY --from=build /config /config
 VOLUME ["/config"]
 
 EXPOSE 4173
