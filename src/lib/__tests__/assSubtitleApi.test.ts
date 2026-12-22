@@ -30,9 +30,9 @@ describe('assSubtitle', () => {
     expect(text).toBe('[Script Info]\n')
     expect(calls).toHaveLength(1)
     expect(calls[0].url).toBe('http://s/Videos/item-1/src-1/Subtitles/3/0/Stream.ass')
-    // No api_key in the query: nothing here is loaded by an element that
+    // No token in the query: nothing here is loaded by an element that
     // cannot set headers, so the token stays out of the URL.
-    expect(calls[0].url).not.toContain('api_key')
+    expect(calls[0].url).not.toMatch(/api_?key/i)
     const headers = calls[0].init?.headers as Record<string, string> | undefined
     expect(headers?.Authorization).toContain('Token="tok"')
   })
@@ -68,6 +68,6 @@ describe('fallbackFonts', () => {
     // The font is fetched inside the WASM worker, which is handed a string and
     // no way to attach a header to it.
     const url = api.fallbackFontUrl('NotoSansJP-Regular.ttf')
-    expect(url).toBe('http://s/FallbackFont/Fonts/NotoSansJP-Regular.ttf?api_key=tok')
+    expect(url).toBe('http://s/FallbackFont/Fonts/NotoSansJP-Regular.ttf?ApiKey=tok')
   })
 })

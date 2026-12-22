@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Jellyfin 10.11.11 from the official registry.
-image=ghcr.io/jellyfin/jellyfin:10.11.11@sha256:ddf59965ae63fccc66dfe72384495df355c67ea5abd9cc04eb65988f9a6010d1
+# The Jellyfin release liteflix-server runs, from the official registry.
+image=ghcr.io/jellyfin/jellyfin:12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
 tmp="$(mktemp -d)"
 network=
 container=

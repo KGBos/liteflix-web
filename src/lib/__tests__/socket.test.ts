@@ -15,7 +15,7 @@ describe('socketUrl', () => {
   })
 
   it('carries the token, since a browser cannot set socket headers', () => {
-    expect(new URL(socketUrl(session)).searchParams.get('api_key')).toBe('tok')
+    expect(new URL(socketUrl(session)).searchParams.get('ApiKey')).toBe('tok')
     expect(new URL(socketUrl(session)).searchParams.get('deviceId')).toBeTruthy()
   })
 

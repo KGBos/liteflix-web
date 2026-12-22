@@ -19,7 +19,7 @@ const item = {
 
 // Only the two methods the sprite maths needs.
 const api = {
-  authedUrl: (path: string) => `http://server${path}?api_key=x`,
+  authedUrl: (path: string) => `http://server${path}?ApiKey=x`,
 } as never
 
 describe('selectTrickplay', () => {

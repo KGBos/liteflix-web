@@ -64,7 +64,7 @@ describe('userAvatarUrl', () => {
   // avatars work before anyone has signed in.
   it('carries no token', () => {
     const url = userAvatarUrl({ server: SERVER, userId: 'u1', tag: 't1' })!
-    expect(url).not.toContain('api_key')
+    expect(url).not.toMatch(/api_?key/i)
   })
 })
 
