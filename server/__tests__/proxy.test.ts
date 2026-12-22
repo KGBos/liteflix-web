@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { createServer } from 'node:http'
+import { createServer, request } from 'node:http'
 import { createHash } from 'node:crypto'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
@@ -65,4 +65,40 @@ it('releases the upstream stream when the viewer leaves', async () => {
   const stream = await fetch(base + '/jf/stream')
   await stream.body!.cancel()
   await expect.poll(() => closed).toBe(true)
+})
+
+// fetch() tidies a URL before sending it, so these go over a bare request.
+function send(path: string, method = 'GET', ip = '192.0.2.1') {
+  return new Promise<number>((resolve, reject) => {
+    const { port } = new URL(base)
+    request({ port, path, method, headers: { 'x-forwarded-for': ip } }, res => {
+      res.resume()
+      resolve(res.statusCode!)
+    }).on('error', reject).end()
+  })
+}
+
+it.each([
+  '/jf/metrics', '/jf/metrics/', '/jf/Metrics?x=1', '/jf//metrics', '/jf/%6detrics', '/jf/x/../metrics',
+  '/jf/x/%2e%2e/metrics', '/jf/emby/metrics', '/jf/api-docs/swagger/index.html',
+  '/jf/Users/Public', '/jf/Users/Public/', '/jf/Users/Publi%63', '/jf/Users//Public', '/jf/mediabrowser/Users/Public',
+])('keeps %s private', async path => {
+  expect(await send(path)).toBe(404)
+})
+
+it('refuses a malformed address and still relays similar ones', async () => {
+  expect(await send('/jf/%')).toBe(400)
+  expect(await send('/jf/Users/Me')).toBe(200)
+  expect(await send('/jf/metricsish')).toBe(200)
+  expect(await send('/jf/Items/caf%C3%A9')).toBe(200)
+})
+
+it('counts every spelling of the sign-in address against one limit', async () => {
+  const spellings = ['/Users/AuthenticateByName', '/Users/AuthenticateByName/', '//Users/AuthenticateByName',
+    '/Users/AuthenticateByN%61me', '/emby/Users/AuthenticateByName']
+  for (let i = 0; i < 10; i++) {
+    expect(await send('/jf' + spellings[i % spellings.length], 'POST', '192.0.2.9')).toBe(200)
+  }
+  for (const spelling of spellings) expect(await send('/jf' + spelling, 'POST', '192.0.2.9')).toBe(429)
+  expect(await send('/jf/Users/AuthenticateByName', 'POST', '192.0.2.10')).toBe(200)
 })

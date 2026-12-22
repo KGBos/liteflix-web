@@ -54,23 +54,47 @@ function allowLoginAttempt(ip) {
   return true
 }
 
+/**
+ * The route Jellyfin will match for a proxied URL, or null if it is malformed.
+ *
+ * Jellyfin ignores case, percent-encoding, dot segments, a trailing slash and
+ * its legacy /emby and /mediabrowser prefixes. Comparing the raw URL would let
+ * any of those spellings past the checks below.
+ */
+function jellyfinRoute(stripped) {
+  try {
+    const { pathname } = new URL('http://jellyfin' + (stripped.startsWith('/') ? '' : '/') + stripped)
+    const route = path.posix.normalize(decodeURIComponent(pathname).replace(/\\/g, '/').replace(/\/+/g, '/'))
+    return route.toLowerCase().replace(/^(?:\/(?:emby|mediabrowser)(?=\/))+/, '').replace(/\/+$/, '') || '/'
+  } catch {
+    return null
+  }
+}
+
+const isUnder = (route, prefix) => route === prefix || route.startsWith(prefix + '/')
+
 async function proxyJellyfin(req, res) {
   const url = req.url ?? '/'
   if (url !== '/jf' && !url.startsWith('/jf/') && !url.startsWith('/jf?')) {
     return false
   }
   const stripped = url.replace(/^\/jf/, '') || '/'
-  const pathname = stripped.split('?')[0].toLowerCase()
+  const route = jellyfinRoute(stripped)
+  if (route === null) {
+    res.writeHead(400, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    res.end(JSON.stringify({ message: 'Malformed address' }))
+    return true
+  }
 
-  // Block public user enumeration endpoint.
-  if (pathname === '/users/public' || pathname.startsWith('/users/public/')) {
+  // Jellyfin serves these to anyone who can reach it. None are for the public.
+  if (['/users/public', '/metrics', '/api-docs'].some((prefix) => isUnder(route, prefix))) {
     res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
     res.end(JSON.stringify({ message: 'Not found' }))
     return true
   }
 
   // Rate-limit authentication attempts per client IP.
-  if (req.method === 'POST' && pathname === '/users/authenticatebyname') {
+  if (req.method === 'POST' && /^\/users\/(?:authenticatebyname|[^/]+\/authenticate)$/.test(route)) {
     const ip = getClientIp(req)
     if (!allowLoginAttempt(ip)) {
       res.writeHead(429, {
