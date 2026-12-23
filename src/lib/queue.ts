@@ -151,6 +151,13 @@ export function queueFor(itemId?: string): PlayQueue | null {
   return queue
 }
 
+/** Swaps one id for another copy of the same title, keeping its place. */
+export function replaceInQueue(itemId: string, copyId: string) {
+  const queue = read()
+  if (!queue?.ids.includes(itemId)) return
+  write({ ...queue, ids: queueableIds(queue.ids.map((id) => (id === itemId ? copyId : id))) })
+}
+
 export function nextInQueue(itemId?: string): string | null {
   const queue = queueFor(itemId)
   if (!queue) return null

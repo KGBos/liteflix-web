@@ -61,7 +61,20 @@ import { Scrubber } from '../components/Scrubber'
 import { ChapterList } from '../components/ChapterList'
 import { chapterIndexAt, normalizeChapters } from '../lib/chapters'
 import { selectTrickplay, trickplaySprite } from '../lib/trickplay'
-import { clearQueue, nextInQueue, previousInQueue, queueFor, queuePosition } from '../lib/queue'
+import {
+  clearQueue,
+  nextInQueue,
+  previousInQueue,
+  queueFor,
+  queuePosition,
+  replaceInQueue,
+} from '../lib/queue'
+import {
+  convertsLargePicture,
+  findSmallerCopy,
+  latestPosition,
+  matchingTrack,
+} from '../lib/smallerCopy'
 import { QueuePanel } from '../components/QueuePanel'
 import { UpNext, upNextLeadSeconds } from '../components/UpNext'
 import { SleepPrompt } from '../components/SleepPrompt'
@@ -260,11 +273,18 @@ export function Player() {
    * a reload so the switch is seamless.
    */
   const resumeTargetRef = useRef(0)
+  /** The position to hand to another copy of the title being played. */
+  const carriedRef = useRef<{ itemId: string; seconds: number } | null>(null)
   if (item?.Id && seededForRef.current !== item.Id) {
     seededForRef.current = item.Id
-    resumeTargetRef.current = item.UserData?.PlaybackPositionTicks
+    const saved = item.UserData?.PlaybackPositionTicks
       ? ticksToSeconds(item.UserData.PlaybackPositionTicks)
       : 0
+    // The server keeps a position per copy, so where the viewer is in the film
+    // comes from the copy they opened.
+    resumeTargetRef.current =
+      carriedRef.current?.itemId === item.Id ? carriedRef.current.seconds : saved
+    carriedRef.current = null
   }
 
   /*
@@ -314,6 +334,8 @@ export function Player() {
     struggling — would be the worst possible time to ask React to do work.
   */
   const stallsRef = useRef<Stall[]>([])
+  /** The copy a switch is heading for, so its first notice can say why. */
+  const copyNoticeRef = useRef<string | null>(null)
   const stallStartRef = useRef<{ at: number; cause: Stall['cause'] } | null>(null)
   const longStallTimerRef = useRef<number | null>(null)
   const countedRef = useRef(false)
@@ -327,7 +349,14 @@ export function Player() {
     one.
   */
   useEffect(() => {
-    setQualityNotice(null)
+    // Between two titles there is no item for a moment, and nothing to reset.
+    if (!item?.Id) return
+    setQualityNotice(
+      copyNoticeRef.current === item.Id
+        ? { text: 'Playing the 1080p copy. This browser would need the 4K one converted.', key: Date.now() }
+        : null,
+    )
+    copyNoticeRef.current = null
     stallsRef.current = []
     playedRef.current = false
   }, [item?.Id])
@@ -366,7 +395,62 @@ export function Player() {
     gcTime: 0,
     retry: false,
   })
-  const plan: StreamPlan | null = streamQuery.data ?? null
+
+  /*
+    A 4K picture the server would have to convert live is not started: it takes
+    the whole server and still buffers. If the library holds the same title at
+    1080p, that plays instead. If it does not, the viewer is told, and decides.
+
+    Not in a SyncPlay group, where everyone has to be on the same item.
+  */
+  const resolvedPlan: StreamPlan | null = streamQuery.data ?? null
+  const inSyncGroup = Boolean(syncPlay?.group)
+  const [convertAnyway, setConvertAnyway] = useState<string | null>(null)
+  const tooLarge =
+    resolvedPlan != null &&
+    !inSyncGroup &&
+    convertAnyway !== item?.Id &&
+    convertsLargePicture(resolvedPlan, burnedSubIndex != null)
+  const smallerCopy = useQuery({
+    queryKey: ['smallerCopy', api.userId, item?.Id],
+    queryFn: () => findSmallerCopy(api, item!),
+    enabled: tooLarge && Boolean(item?.Id),
+    // Asked afresh each time: the answer carries the copy's resume point.
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  })
+  const plan = tooLarge ? null : resolvedPlan
+  const findingCopy = tooLarge && (smallerCopy.isLoading || Boolean(smallerCopy.data))
+  const warnConversion = tooLarge && !findingCopy
+
+  const copy = tooLarge ? smallerCopy.data : null
+  useEffect(() => {
+    if (!copy?.Id || !item?.Id || !resolvedPlan) return
+    const from = resolvedPlan.mediaSource
+    const to = copy.MediaSources?.[0]
+    const subtitle = matchingTrack(
+      'Subtitle',
+      burnedSubIndex ?? textTrackIndex ?? numberParam('subtitle'),
+      from,
+      to,
+    )
+    // Mid-film the place is where the viewer is. On opening, it is wherever
+    // they last got to in either copy.
+    const seconds = playedRef.current
+      ? resumeTargetRef.current
+      : ticksToSeconds(latestPosition(item, copy))
+    carriedRef.current = { itemId: copy.Id, seconds }
+    copyNoticeRef.current = copy.Id
+    replaceInQueue(item.Id, copy.Id)
+    setAudioIndex(matchingTrack('Audio', audioIndex, from, to))
+    setBurnedSubIndex(undefined)
+    setTextTrackIndex(null)
+    navigate(`/watch/${copy.Id}${subtitle == null ? '' : `?subtitle=${subtitle}`}`, {
+      replace: true,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [copy?.Id])
   const retryNegotiation = uncappedStart && streamQuery.error instanceof NoPlayableStreamError
 
   useEffect(() => {
@@ -1569,7 +1653,7 @@ export function Player() {
   const loadingMessage = playerLoadingMessage({
     burnedSubIndex,
     reloading: streamQuery.isLoading && plan != null,
-    firstLoad: lookupLoading || (streamQuery.isLoading && plan == null),
+    firstLoad: lookupLoading || findingCopy || (streamQuery.isLoading && plan == null),
     buffering: waiting,
     measuring: bandwidth.measuring,
   })
@@ -1716,8 +1800,9 @@ export function Player() {
         </div>
       )}
 
-      {(lookupLoading || streamQuery.isLoading || waiting || bandwidth.measuring) &&
-        !failure && (
+      {(lookupLoading || streamQuery.isLoading || findingCopy || waiting || bandwidth.measuring) &&
+        !failure &&
+        !warnConversion && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-5 bg-black/70 px-8 text-center">
           <div className="size-14 animate-spin rounded-full border-3 border-white/20 border-t-accent" />
           {/*
@@ -1811,6 +1896,36 @@ export function Player() {
           ) : (
             <span className="tabular-nums">{pressFlash.rate}× speed</span>
           )}
+        </div>
+      )}
+
+      {warnConversion && !failure && (
+        <div
+          role="alertdialog"
+          aria-label="This title may buffer"
+          className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-black/80 px-6 text-center"
+        >
+          <p className="max-w-lg text-lg font-semibold text-white">This will probably buffer here</p>
+          <p className="max-w-lg text-sm text-white/70">
+            This title is only here in 4K, and the server has to convert it for this browser as you
+            watch. A TV app that plays 4K directly, such as Infuse on an Apple TV, will play it
+            smoothly.
+          </p>
+          <div className="flex items-center gap-3">
+            <button
+              autoFocus
+              onClick={leavePlayer}
+              className="rounded bg-white px-5 py-2 text-sm font-semibold text-black"
+            >
+              Go back
+            </button>
+            <button
+              onClick={() => setConvertAnyway(item?.Id ?? null)}
+              className="rounded border border-white/30 px-5 py-2 text-sm font-semibold text-white/90 transition hover:border-white/60"
+            >
+              Play anyway
+            </button>
+          </div>
         </div>
       )}
 
