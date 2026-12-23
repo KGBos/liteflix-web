@@ -58,7 +58,7 @@ describe('Auto asks for what it measured', () => {
       `streamQuery.isLoading` is false and nothing else raises the overlay.
     */
     const source = code(PLAYER)
-    const overlay = source.match(/\{\(playable\.isLoading[^\n]*\n?[^\n]*/)?.[0] ?? ''
+    const overlay = source.match(/\{\(lookupLoading[^\n]*\n?[^\n]*/)?.[0] ?? ''
     expect(overlay).toMatch(/bandwidth\.measuring/)
     // And it has to say which wait it is, or the spinner is unexplained.
     expect(source).toMatch(/measuring: bandwidth\.measuring/)
