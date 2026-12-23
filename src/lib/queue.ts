@@ -151,6 +151,21 @@ export function queueFor(itemId?: string): PlayQueue | null {
   return queue
 }
 
+/**
+ * Swaps one id for another copy of the same title, keeping its place.
+ *
+ * A queue can hold both copies. The one being replaced marks where the viewer
+ * is, so the other goes: keeping it instead would jump the queue to its slot.
+ */
+export function replaceInQueue(itemId: string, copyId: string) {
+  const queue = read()
+  if (!queue?.ids.includes(itemId)) return
+  const ids = queue.ids
+    .filter((id) => id !== copyId)
+    .map((id) => (id === itemId ? copyId : id))
+  write({ ...queue, ids, index: ids.indexOf(copyId) })
+}
+
 export function nextInQueue(itemId?: string): string | null {
   const queue = queueFor(itemId)
   if (!queue) return null
