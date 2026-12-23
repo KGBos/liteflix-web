@@ -57,6 +57,19 @@ export function convertsLargePicture(plan: StreamPlan, burnsSubtitles = false): 
   return reasons.split(',').some((reason) => PICTURE_REASONS.has(reason.trim()))
 }
 
+/**
+ * Which of a stream's variants have the server re-encode the picture.
+ *
+ * For an HDR file it can copy, Jellyfin lists a second variant converted to
+ * SDR, for players that cannot show HDR. The reasons above say nothing of it,
+ * and a player left to choose takes it: it prefers SDR, and H.264.
+ */
+export function convertedVariants(urls: string[]): number[] {
+  return urls.flatMap((url, index) =>
+    /[?&]AllowVideoStreamCopy=false(?:&|$)/i.test(url) ? [index] : [],
+  )
+}
+
 const ID_PROVIDERS = ['Tmdb', 'Imdb', 'Tvdb'] as const
 
 /** The same title according to any database both were matched against. */

@@ -90,3 +90,103 @@ test('warns before converting a film that is only there in 4K', async ({ context
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await expect.poll(() => played.length).toBeGreaterThan(0)
 })
+
+/**
+ * An HDR film the server can copy, which it offers with a converted variant
+ * beside it. `copyCodec` is what the copied one claims to need.
+ */
+async function mockHdr(context: BrowserContext, hasCopy: boolean, copyCodec: string) {
+  await mockLibrary(context, hasCopy)
+  const opened: string[] = []
+  await context.route(origin + '/jellyfin/**', async route => {
+    const url = new URL(route.request().url())
+    const path = url.pathname.slice('/jellyfin'.length)
+    if (path === '/Items/uhd/PlaybackInfo') {
+      return route.fulfill({ json: { PlaySessionId: 'playback', MediaSources: [{
+        ...film('uhd', 3840, 1600).MediaSources[0], SupportsTranscoding: true, TranscodingSubProtocol: 'hls',
+        TranscodingUrl: '/Videos/uhd/master.m3u8?TranscodeReasons=ContainerNotSupported,AudioCodecNotSupported',
+      }] } })
+    }
+    if (path === '/Videos/uhd/master.m3u8') {
+      const variant = (range: string, codec: string, query: string) =>
+        `#EXT-X-STREAM-INF:BANDWIDTH=800000,VIDEO-RANGE=${range},CODECS="${codec}",RESOLUTION=3840x1600\nmain.m3u8?${query}\n`
+      return route.fulfill({ contentType: 'application/vnd.apple.mpegurl', body: '#EXTM3U\n' +
+        variant('PQ', copyCodec, 'copied') + variant('SDR', 'avc1.42E01E', 'AllowVideoStreamCopy=false') })
+    }
+    if (path === '/Videos/uhd/main.m3u8') {
+      opened.push(url.search)
+      return route.fulfill({ path: 'tests/browser/media/stream.m3u8', contentType: 'application/vnd.apple.mpegurl' })
+    }
+    const segment = /^\/Videos\/uhd\/(segment[0-2]\.ts)$/.exec(path)?.[1]
+    if (segment) return route.fulfill({ path: 'tests/browser/media/' + segment, contentType: 'video/mp2t' })
+    return route.fallback()
+  })
+  return opened
+}
+
+test('plays the original 4K picture, not the conversion offered beside it', async ({ context, page }) => {
+  const opened = await mockHdr(context, true, 'avc1.640033')
+  await page.goto('/watch/uhd')
+  await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
+  await expect(page).toHaveURL(/\/watch\/uhd$/)
+  expect(new Set(opened)).toEqual(new Set(['?copied']))
+})
+
+test('plays the smaller copy when the browser can only use the conversion', async ({ context, page }) => {
+  const opened = await mockHdr(context, true, 'hvc1.unplayable')
+  await page.goto('/watch/uhd')
+  await expect(page).toHaveURL(/\/watch\/hd$/)
+  await expect(page.getByText('Playing a smaller copy.')).toBeVisible()
+  expect(opened).toEqual([])
+})
+
+test('warns, then converts if told to, when the conversion is all there is', async ({ context, page }) => {
+  const opened = await mockHdr(context, false, 'hvc1.unplayable')
+  await page.goto('/watch/uhd')
+  await expect(page.getByRole('alertdialog')).toContainText('This title is only here in 4K')
+  expect(opened).toEqual([])
+
+  await page.getByRole('button', { name: 'Play anyway' }).click()
+  await expect.poll(() => opened).toContain('?AllowVideoStreamCopy=false')
+})
+
+test('does not call a title 4K-only when the search for a copy failed', async ({ context, page }) => {
+  await mockLibrary(context, true)
+  await context.route(url => url.pathname === '/jellyfin/Items' && url.searchParams.has('searchTerm'), route => route.abort())
+  await page.goto('/watch/uhd')
+  await expect(page.getByRole('alertdialog')).toContainText('could not check for a smaller copy')
+})
+
+test('keeps subtitles off through a copy switch', async ({ context, page }) => {
+  await mockLibrary(context, true, { position: 0, playsAbove: 50_000_000 })
+  const english = {
+    Type: 'Subtitle', Codec: 'webvtt', Index: 2, Language: 'eng', DisplayTitle: 'English', IsTextSubtitleStream: true,
+  }
+  await context.route(/\/PlaybackInfo/, async route => {
+    const id = /Items\/(uhd|hd)/.exec(route.request().url())![1]
+    const [width, height] = id === 'hd' ? [1920, 800] : [3840, 1600]
+    const plays = id === 'hd' || route.request().postDataJSON().MaxStreamingBitrate > 50_000_000
+    return route.fulfill({ json: { PlaySessionId: 'playback', MediaSources: [{
+      Id: id, Container: 'webm', SupportsDirectPlay: plays, SupportsTranscoding: true,
+      TranscodingUrl: '/Videos/uhd/stream.webm?TranscodeReasons=ContainerBitrateExceedsLimit',
+      MediaStreams: [video(width, height), english],
+    }] } })
+  })
+  await context.route(url => url.pathname === '/jellyfin/Items', route => route.fulfill({ json: { Items: [{
+    ...film('hd', 1920, 800), MediaSources: [{ Id: 'hd', MediaStreams: [video(1920, 800), english] }],
+  }] } }))
+  const showing = () => page.locator('video').evaluate((v: HTMLVideoElement) =>
+    Array.from(v.textTracks).some(track => track.mode === 'showing'))
+
+  await page.goto('/watch/uhd?subtitle=2')
+  await expect.poll(showing).toBe(true)
+  await page.keyboard.press('c')
+  await expect.poll(showing).toBe(false)
+
+  await page.mouse.move(200, 200)
+  await page.getByRole('button', { name: 'Playback settings' }).click()
+  await page.getByRole('button', { name: '1080p — 8 Mbps' }).click()
+  await expect(page).toHaveURL(/\/watch\/hd$/)
+  await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
+  expect(await showing()).toBe(false)
+})

@@ -4,6 +4,7 @@ import type { JellyfinApi } from '../api'
 import type { StreamPlan } from '../playback'
 import { nextInQueue, queueFor, replaceInQueue, startQueue } from '../queue'
 import {
+  convertedVariants,
   convertsLargePicture,
   findSmallerCopy,
   isAbove1080p,
@@ -48,6 +49,16 @@ describe('convertsLargePicture', () => {
     expect(convertsLargePicture(plan('SubtitleCodecNotSupported'), true)).toBe(true)
     // Not burned in: that reason is about a track `resolveStream` switches off.
     expect(convertsLargePicture(plan('SubtitleCodecNotSupported'))).toBe(false)
+  })
+})
+
+describe('convertedVariants', () => {
+  it('finds the variant Jellyfin adds for players that cannot show HDR', () => {
+    const copied = 'http://jf/videos/1/main.m3u8?VideoCodec=h264,hevc&TranscodeReasons=ContainerNotSupported'
+    const converted = 'http://jf/videos/1/main.m3u8?VideoCodec=h264&AllowVideoStreamCopy=false'
+    expect(convertedVariants([copied, converted])).toEqual([1])
+    expect(convertedVariants([converted + '&Tag=1'])).toEqual([0])
+    expect(convertedVariants([copied, copied + '&AllowVideoStreamCopy=true'])).toEqual([])
   })
 })
 

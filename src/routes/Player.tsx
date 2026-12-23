@@ -70,8 +70,10 @@ import {
   replaceInQueue,
 } from '../lib/queue'
 import {
+  convertedVariants,
   convertsLargePicture,
   findSmallerCopy,
+  isAbove1080p,
   latestPosition,
   matchingTrack,
 } from '../lib/smallerCopy'
@@ -409,11 +411,16 @@ export function Player() {
   const resolvedPlan: StreamPlan | null = streamQuery.data ?? null
   const inSyncGroup = Boolean(syncPlay?.group)
   const [convertAnyway, setConvertAnyway] = useState<string | null>(null)
+  /** The stream found, on opening it, to offer this browser only a conversion. */
+  const [convertedOnlyUrl, setConvertedOnlyUrl] = useState<string | null>(null)
+  const mayConvert = inSyncGroup || convertAnyway === item?.Id
+  const mayConvertRef = useRef(mayConvert)
+  mayConvertRef.current = mayConvert
   const tooLarge =
     resolvedPlan != null &&
-    !inSyncGroup &&
-    convertAnyway !== item?.Id &&
-    convertsLargePicture(resolvedPlan, burnedSubIndex != null)
+    !mayConvert &&
+    (convertedOnlyUrl === resolvedPlan.url ||
+      convertsLargePicture(resolvedPlan, burnedSubIndex != null))
   const smallerCopy = useQuery({
     queryKey: ['smallerCopy', api.userId, item?.Id],
     queryFn: () => findSmallerCopy(api, item!),
@@ -432,9 +439,14 @@ export function Player() {
     if (!copy?.Id || !item?.Id || !resolvedPlan) return
     const from = resolvedPlan.mediaSource
     const to = copy.MediaSources?.[0]
+    // Once this file has had its subtitles chosen, none showing means Off, and
+    // neither the link nor the viewer's defaults may turn them back on.
+    const chosen = [seededSubRef.current, autoPickedRef.current].includes(from.Id ?? '')
+    const showing = burnedSubIndex ?? textTrackIndex ?? undefined
+    if (chosen && showing == null) autoPickedRef.current = to?.Id ?? undefined
     const subtitle = matchingTrack(
       'Subtitle',
-      burnedSubIndex ?? textTrackIndex ?? numberParam('subtitle'),
+      showing ?? (chosen ? undefined : numberParam('subtitle')),
       from,
       to,
     )
@@ -666,11 +678,28 @@ export function Player() {
         if (cancelled) return
         if (!Hls.isSupported()) return playNatively()
 
-        const hls = new Hls({ enableWorker: true, lowLatencyMode: false, backBufferLength: 90 })
+        const hls = new Hls({
+          autoStartLoad: false,
+          enableWorker: true,
+          lowLatencyMode: false,
+          backBufferLength: 90,
+        })
         hlsRef.current = hls
         hls.loadSource(plan.url)
         hls.attachMedia(video)
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          // What is left here is what this browser can decode. Given a variant
+          // the server only copies, the one it converts is never worth asking
+          // for, not even as a fallback when a segment is slow to arrive.
+          const converted = convertedVariants(hls.levels.map((level) => level.uri))
+          if (converted.length < hls.levels.length) {
+            for (const index of converted.reverse()) hls.removeLevel(index)
+          } else if (!mayConvertRef.current && isAbove1080p(plan.mediaSource)) {
+            window.clearTimeout(startupTimer)
+            setConvertedOnlyUrl(plan.url)
+            return
+          }
+          hls.startLoad()
           seekToTarget()
           play()
         })
@@ -1913,8 +1942,10 @@ export function Player() {
         >
           <p className="max-w-lg text-lg font-semibold text-white">This will probably buffer here</p>
           <p className="max-w-lg text-sm text-white/70">
-            This title is only here in 4K, and the server has to convert it for this browser as you
-            watch. A TV app that plays 4K directly, such as Infuse on an Apple TV, will play it
+            {smallerCopy.isError
+              ? 'Liteflix could not check for a smaller copy of this title.'
+              : 'This title is only here in 4K.'}{' '}
+            The server has to convert the 4K one for this browser as you watch. A TV app that plays 4K directly, such as Infuse on an Apple TV, will play it
             smoothly.
           </p>
           <div className="flex items-center gap-3">
