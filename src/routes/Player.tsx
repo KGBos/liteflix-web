@@ -192,16 +192,25 @@ export function Player() {
     answers with more than the Next Up row it replaces: chapters among it.
   */
   const playableItem = useItem(playableId.data)
-  const item = playableItem.data
+  /*
+    The resume point is read once, from the first item seen, and the cache
+    answers with its old copy while it asks for a new one. So until that point
+    has been read, an item still being refetched does not count as here yet.
+  */
+  const seededForRef = useRef<string | undefined>(undefined)
+  const awaitingFreshItem =
+    playableItem.isFetching && seededForRef.current !== playableItem.data?.Id
+  const item = awaitingFreshItem ? undefined : playableItem.data
 
   /*
     Two queries, one question. Which of them is working or broken is an
     implementation detail of "what are we playing"; the screen only needs the
     answer, so they are folded together here rather than at each use.
   */
-  const lookupLoading = playableId.isLoading || playableItem.isLoading
+  const lookupLoading = playableId.isLoading || playableItem.isLoading || awaitingFreshItem
   const lookupFetching = playableId.isFetching || playableItem.isFetching
-  const lookupError = playableId.error ?? playableItem.error ?? null
+  // A failed background refresh is no reason to cover a film that is playing.
+  const lookupError = playableId.error ?? (item ? null : playableItem.error) ?? null
 
   /*
     Track selection. Changing any of these re-resolves the stream, because the
@@ -251,7 +260,6 @@ export function Player() {
    * a reload so the switch is seamless.
    */
   const resumeTargetRef = useRef(0)
-  const seededForRef = useRef<string | undefined>(undefined)
   if (item?.Id && seededForRef.current !== item.Id) {
     seededForRef.current = item.Id
     resumeTargetRef.current = item.UserData?.PlaybackPositionTicks
