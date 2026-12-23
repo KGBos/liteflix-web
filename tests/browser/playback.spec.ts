@@ -143,6 +143,28 @@ test('plays decoded frames, displays subtitles, seeks and resumes in a new tab',
   expect((await presentedFrame(reopened)).time).toBeGreaterThan(resumed)
 })
 
+test('resumes where it stopped after leaving the player and going straight back in', async ({ context, page }) => {
+  const jellyfin = await mockJellyfin(context)
+  await page.goto(watch)
+  await presentedFrame(page)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(async () => (await presentedFrame(page)).time).toBeGreaterThan(8)
+
+  // Move inside the app, as its links do, so the query cache survives.
+  const go = (path: string) => page.evaluate(to => {
+    history.pushState({}, '', to)
+    dispatchEvent(new PopStateEvent('popstate'))
+  }, path)
+  await go('/settings')
+  await expect(page.locator('video')).toHaveCount(0)
+  await expect.poll(jellyfin.position).toBeGreaterThan(8)
+  const stoppedAt = jellyfin.position()
+
+  await go(watch)
+  await expect.poll(async () => (await presentedFrame(page)).time, { timeout: 5_000 })
+    .toBeGreaterThan(stoppedAt - 0.5)
+})
+
 test('continues HLS playback after a media segment request loses its connection', async ({ context, page }) => {
   const jellyfin = await mockJellyfin(context, true)
   await page.goto(watch)

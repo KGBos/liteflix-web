@@ -150,16 +150,67 @@ export function Player() {
   /** The control bars, so the idle timer can tell when focus is inside them. */
   const chromeRef = useRef<HTMLDivElement>(null)
 
-  // /watch/:id may point at a series or collection, so step down to a real
-  // episode before asking the server how to play it.
-  const playable = useQuery({
+  /*
+    /watch/:id may point at a series or collection, so step down to a real
+    episode before asking the server how to play it.
+
+    This resolves an *id*, and deliberately not the item. The resolution is
+    frozen — `staleTime: Infinity` — because re-resolving it mid-session, which
+    a track change does on every switch, must not land on a different episode
+    than the one playing. An item carries `UserData.PlaybackPositionTicks`
+    along with it, though, and freezing the item froze the resume point with
+    it: the position was reported and stored correctly, and then read back from
+    a snapshot taken before the viewer had watched any of it. Leaving the
+    player and going straight back in restarted the episode from zero, which is
+    the bug this shape exists to prevent. The id is the only part of the answer
+    that is safe to hold on to.
+  */
+  const playableId = useQuery({
     queryKey: ['playable', api.userId, itemId],
-    queryFn: () => resolvePlayableItem(api, requestedItem!),
+    queryFn: async () => {
+      const resolved = await resolvePlayableItem(api, requestedItem!)
+      // Thrown rather than returned as null: a null would disable the lookup
+      // below, leaving the screen loading forever with nothing to report.
+      if (!resolved.Id) {
+        throw new Error(`There's nothing playable inside “${requestedItem?.Name ?? 'this item'}”.`)
+      }
+      return resolved.Id
+    },
     enabled: Boolean(requestedItem),
     staleTime: Infinity,
     retry: false,
   })
-  const item = playable.data
+
+  /*
+    And the item itself, from the query a stop report invalidates — `item` is
+    in `PLAYED_QUERY_KEYS` — so the resume point is always the one the server
+    last recorded rather than one remembered from before playing.
+
+    In the common case, /watch/ pointing straight at an episode, this is the
+    same query as `requestedItem` above and costs no second request. Where it
+    does fetch — stepping down from a series — it asks `/Items/{id}`, which
+    answers with more than the Next Up row it replaces: chapters among it.
+  */
+  const playableItem = useItem(playableId.data)
+  /*
+    The resume point is read once, from the first item seen, and the cache
+    answers with its old copy while it asks for a new one. So until that point
+    has been read, an item still being refetched does not count as here yet.
+  */
+  const seededForRef = useRef<string | undefined>(undefined)
+  const awaitingFreshItem =
+    playableItem.isFetching && seededForRef.current !== playableItem.data?.Id
+  const item = awaitingFreshItem ? undefined : playableItem.data
+
+  /*
+    Two queries, one question. Which of them is working or broken is an
+    implementation detail of "what are we playing"; the screen only needs the
+    answer, so they are folded together here rather than at each use.
+  */
+  const lookupLoading = playableId.isLoading || playableItem.isLoading || awaitingFreshItem
+  const lookupFetching = playableId.isFetching || playableItem.isFetching
+  // A failed background refresh is no reason to cover a film that is playing.
+  const lookupError = playableId.error ?? (item ? null : playableItem.error) ?? null
 
   /*
     Track selection. Changing any of these re-resolves the stream, because the
@@ -209,7 +260,6 @@ export function Player() {
    * a reload so the switch is seamless.
    */
   const resumeTargetRef = useRef(0)
-  const seededForRef = useRef<string | undefined>(undefined)
   if (item?.Id && seededForRef.current !== item.Id) {
     seededForRef.current = item.Id
     resumeTargetRef.current = item.UserData?.PlaybackPositionTicks
@@ -1519,7 +1569,7 @@ export function Player() {
   const loadingMessage = playerLoadingMessage({
     burnedSubIndex,
     reloading: streamQuery.isLoading && plan != null,
-    firstLoad: playable.isLoading || (streamQuery.isLoading && plan == null),
+    firstLoad: lookupLoading || (streamQuery.isLoading && plan == null),
     buffering: waiting,
     measuring: bandwidth.measuring,
   })
@@ -1533,7 +1583,7 @@ export function Player() {
     a film. The strings `error` holds are already written for this screen, so
     they pass through untouched.
   */
-  const queryError = playable.error ?? (retryNegotiation ? null : streamQuery.error) ?? null
+  const queryError = lookupError ?? (retryNegotiation ? null : streamQuery.error) ?? null
   const failure =
     error ?? (queryError ? errorText(queryError, "This title could not be played.") : null)
 
@@ -1551,9 +1601,10 @@ export function Player() {
   */
   const retryPlayback = useCallback(() => {
     setError(null)
-    if (playable.isError) void playable.refetch()
+    if (playableId.isError) void playableId.refetch()
+    else if (playableItem.isError) void playableItem.refetch()
     else void streamQuery.refetch()
-  }, [playable, streamQuery])
+  }, [playableId, playableItem, streamQuery])
 
   /*
     A refetch of a query that is already in error keeps `status: 'error'`, so
@@ -1561,7 +1612,7 @@ export function Player() {
     the screen does not move at all between pressing Retry and the answer
     coming back, which reads as a button that does nothing.
   */
-  const retrying = playable.isFetching || streamQuery.isFetching
+  const retrying = lookupFetching || streamQuery.isFetching
 
   const title = item ? displayTitle(item) : ''
   const logo = item ? api.logoUrl(item, 640) : null
@@ -1665,7 +1716,7 @@ export function Player() {
         </div>
       )}
 
-      {(playable.isLoading || streamQuery.isLoading || waiting || bandwidth.measuring) &&
+      {(lookupLoading || streamQuery.isLoading || waiting || bandwidth.measuring) &&
         !failure && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-5 bg-black/70 px-8 text-center">
           <div className="size-14 animate-spin rounded-full border-3 border-white/20 border-t-accent" />
