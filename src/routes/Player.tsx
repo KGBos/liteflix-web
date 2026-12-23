@@ -340,6 +340,8 @@ export function Player() {
   const longStallTimerRef = useRef<number | null>(null)
   const countedRef = useRef(false)
   const playedRef = useRef(false)
+  /** Whether this title has played at all, on any stream and at any quality. */
+  const watchedRef = useRef(false)
 
   /*
     The ladder resets with the episode, and the stall history with it. A
@@ -353,12 +355,13 @@ export function Player() {
     if (!item?.Id) return
     setQualityNotice(
       copyNoticeRef.current === item.Id
-        ? { text: 'Playing the 1080p copy. This browser would need the 4K one converted.', key: Date.now() }
+        ? { text: 'Playing a smaller copy. The 4K one would have to be converted.', key: Date.now() }
         : null,
     )
     copyNoticeRef.current = null
     stallsRef.current = []
     playedRef.current = false
+    watchedRef.current = false
   }, [item?.Id])
 
   const streamQuery = useQuery({
@@ -437,7 +440,7 @@ export function Player() {
     )
     // Mid-film the place is where the viewer is. On opening, it is wherever
     // they last got to in either copy.
-    const seconds = playedRef.current
+    const seconds = watchedRef.current
       ? resumeTargetRef.current
       : ticksToSeconds(latestPosition(item, copy))
     carriedRef.current = { itemId: copy.Id, seconds }
@@ -743,7 +746,10 @@ export function Player() {
       setMuted(video.muted)
     }
     const onWaiting = () => setWaiting(true)
-    const onPlaying = () => setWaiting(false)
+    const onPlaying = () => {
+      setWaiting(false)
+      watchedRef.current = true
+    }
 
     video.addEventListener('timeupdate', onTime)
     video.addEventListener('seeked', onSeeked)

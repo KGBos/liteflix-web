@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BaseItemDto, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client/models'
 import type { JellyfinApi } from '../api'
 import type { StreamPlan } from '../playback'
-import { queueFor, replaceInQueue, startQueue } from '../queue'
+import { nextInQueue, queueFor, replaceInQueue, startQueue } from '../queue'
 import {
   convertsLargePicture,
   findSmallerCopy,
@@ -167,6 +167,17 @@ describe('replaceInQueue', () => {
 
   it('keeps the queue going from the copy', () => {
     startQueue('list', ['a', 'b', 'c'], 'b')
+    replaceInQueue('b', 'b-hd')
+    expect(queueFor('b-hd')).toMatchObject({ ids: ['a', 'b-hd', 'c'], index: 1 })
+  })
+
+  it('stays where the viewer is when both copies are queued', () => {
+    startQueue('list', ['b-hd', 'a', 'b', 'c'], 'b')
+    replaceInQueue('b', 'b-hd')
+    expect(queueFor('b-hd')).toMatchObject({ ids: ['a', 'b-hd', 'c'], index: 1 })
+    expect(nextInQueue('b-hd')).toBe('c')
+
+    startQueue('list', ['a', 'b', 'c', 'b-hd'], 'b')
     replaceInQueue('b', 'b-hd')
     expect(queueFor('b-hd')).toMatchObject({ ids: ['a', 'b-hd', 'c'], index: 1 })
   })
