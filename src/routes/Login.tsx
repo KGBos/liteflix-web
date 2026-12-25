@@ -126,7 +126,7 @@ export function LoginReveal({ origin }: { origin: DOMRect }) {
 
   return (
     <div className="lf-reveal" aria-hidden="true">
-      <img ref={logo} src="/liteflix-logo.svg" alt="" width="1028" height="356" />
+      <img ref={logo} src="/liteflix-logo.svg?v=royal" alt="" width="1028" height="356" />
     </div>
   )
 }

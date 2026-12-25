@@ -4,6 +4,8 @@ test('private login offers recovery and never reveals the brand on failure', asy
   await page.route('**/Users/AuthenticateByName', route => route.fulfill({ status: 401 }))
   await page.goto('/')
   await expect(page).toHaveTitle('Sign in')
+  // Previous releases cached the unversioned gradient for a year.
+  await expect(page.locator('.lf-mark')).toHaveCSS('background-image', /liteflix-logo\.svg\?v=royal/)
   await page.getByText('Forgot password?').click()
   await expect(page.getByText(/Reply privately/)).toBeVisible()
   await page.getByText('Back to sign in').click()

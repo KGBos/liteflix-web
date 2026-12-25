@@ -205,7 +205,7 @@ export function TopNav() {
 
         <Link to="/" className="shrink-0" aria-label="Liteflix">
           <img
-            src="/liteflix-logo.svg"
+            src="/liteflix-logo.svg?v=royal"
             alt="Liteflix"
             className="block h-7 w-auto sm:h-8"
           />
