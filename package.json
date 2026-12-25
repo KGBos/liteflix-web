@@ -1,7 +1,7 @@
 {
   "name": "liteflix",
   "private": true,
-  "version": "1.22.1",
+  "version": "1.23.0",
   "description": "A modern, Netflix-style web client for Jellyfin.",
   "homepage": "https://dpilat-dev.github.io/Liteflix/",
   "repository": {

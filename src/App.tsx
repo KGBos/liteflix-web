@@ -17,7 +17,7 @@ import { isTypingTarget } from './lib/shortcuts'
 import { Home } from './routes/Home'
 import { ItemDetail } from './routes/ItemDetail'
 import { Library } from './routes/Library'
-import { Login } from './routes/Login'
+import { Login, LoginReveal } from './routes/Login'
 import { Search } from './routes/Search'
 import { Browse } from './routes/Browse'
 import { Settings } from './routes/Settings'
@@ -146,6 +146,12 @@ export default function App() {
     restless skeletons underneath it.
   */
   const reduceMotion = useReducedMotion()
+  const [origin, setOrigin] = useState<DOMRect | null>(null)
+  useEffect(() => {
+    if (!origin) return
+    const timer = window.setTimeout(() => setOrigin(null), 2400)
+    return () => window.clearTimeout(timer)
+  }, [origin])
   useEffect(() => {
     document.documentElement.dataset.motion = motionAttribute(reduceMotion)
   }, [reduceMotion])
@@ -166,7 +172,7 @@ export default function App() {
     return (
       <ErrorBoundary resetKey="login">
         <Routes>
-          <Route path="*" element={<Login />} />
+          <Route path="*" element={<Login onSuccess={setOrigin} />} />
         </Routes>
         {helpOpen && <ShortcutsModal onClose={closeHelp} />}
       </ErrorBoundary>
@@ -175,6 +181,7 @@ export default function App() {
 
   return (
     <>
+      {origin && !reduceMotion && <LoginReveal origin={origin} />}
       <Routes>
         {/* Fullscreen, chrome-free. */}
         <Route

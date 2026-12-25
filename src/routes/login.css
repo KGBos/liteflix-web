@@ -1,0 +1,113 @@
+.lf-login {
+  --panel: #171719;
+  --line: #39393e;
+  --field: #101012;
+  --muted: #c9c9cf;
+  --action: #f2f2f4;
+  --ink: #141416;
+  --error: #ff99a5;
+  color-scheme: dark;
+  color: var(--action);
+  background: linear-gradient(145deg,#292929,#121212 55%,#060606);
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  position: relative;
+  padding: 32px 16px;
+}
+.lf-login::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-linear-gradient(55deg,transparent 0 12px,#8881 12px 13px);
+  mask-image: linear-gradient(black 15%,transparent 45%);
+}
+@media (prefers-color-scheme: light) {
+  .lf-login {
+    color-scheme: light;
+    --panel: #fcfcfc;
+    --line: #d3d4d6;
+    --field: #f5f5f6;
+    --muted: #484a50;
+    --action: #1c1d20;
+    --ink: white;
+    --error: #a7192b;
+    background: linear-gradient(145deg,#e2e3e5,#f6f6f7 58%,#eeeeef);
+  }
+}
+.lf-login main {
+  width: min(364px,100%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  padding: 40px clamp(20px,7vw,31px) 24px;
+  box-shadow: 0 22px 54px -30px #0005;
+}
+.lf-mark {
+  width: 22px;
+  height: 51px;
+  margin: 0 auto 32px;
+  background: url('/liteflix-logo.svg') -8.78px -8.88px / 198.39px auto no-repeat;
+}
+.lf-login label, .lf-login p {
+  display: block;
+  color: var(--muted);
+  font-size: 15px;
+  margin: 20px 0 8px;
+}
+.lf-login input, .lf-login blockquote {
+  width: 100%;
+  font-size: 16px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 13px;
+}
+.lf-login blockquote { user-select: all; }
+.lf-login button {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  margin: 12px auto 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+.lf-login button:hover { text-decoration: underline; }
+.lf-login :focus-visible { outline: 2px solid #528aff; outline-offset: 2px; }
+.lf-password { position: relative; }
+.lf-password input { padding-right: 68px; }
+.lf-password button { position: absolute; inset: 0 0 0 auto; width: 64px; margin: 0; }
+.lf-login .lf-primary {
+  width: 100%;
+  min-height: 52px;
+  color: var(--ink);
+  background: var(--action);
+  font-size: 16px;
+  font-weight: 600;
+  margin-top: 28px;
+  border-radius: 8px;
+}
+.lf-login section h1 { font-size: 23px; text-align: center; }
+.lf-login [role=alert] { color: var(--error); text-align: center; font-size: 14px; }
+
+.lf-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse,#071933,transparent 55%),#030508;
+  animation: lf-exit 500ms 1900ms forwards;
+}
+.lf-reveal img {
+  width: min(74vw,520px);
+  transform-origin: 4.42607% 12.92135%;
+  animation: lf-unveil 640ms 910ms ease-in-out backwards;
+}
+@keyframes lf-unveil {
+  from { clip-path: inset(0 84% 0 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes lf-exit { to { opacity: 0; } }
