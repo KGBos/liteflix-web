@@ -75,7 +75,7 @@ export function ChangePassword() {
           <PasswordField label="Current password" autoComplete="current-password" value={current} onChange={setCurrent} />
           <PasswordField label="New password" autoComplete="new-password" value={next} onChange={setNext} />
           <PasswordField label="New password again" autoComplete="new-password" value={again} onChange={setAgain} />
-          <p role="alert" className="text-sm text-red-400 empty:hidden">{error}</p>
+          <p role="alert" className="text-sm text-red-300 empty:hidden">{error}</p>
           <div className="flex gap-2">
             <button
               disabled={busy}
