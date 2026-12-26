@@ -97,6 +97,21 @@ afterAll(async () => {
   rmSync(tmpDir, { recursive: true, force: true })
 })
 
+describe('public links', () => {
+  it('shows only configured http addresses, to anyone', async () => {
+    process.env.LITEFLIX_INVITE_URL = 'https://join.example/join'
+    process.env.LITEFLIX_CLASSIC_URL = 'javascript:alert(1)'
+    try {
+      const { json } = await callConfig('GET')
+      expect(json).toMatchObject({ inviteUrl: 'https://join.example/join', appServerUrl: '', classicUrl: '' })
+      expect(JSON.stringify(json)).not.toContain('internal-seerr')
+    } finally {
+      delete process.env.LITEFLIX_INVITE_URL
+      delete process.env.LITEFLIX_CLASSIC_URL
+    }
+  })
+})
+
 describe('runtime config auth hardening', () => {
   it('redacts jellyseerrTarget for unauthenticated GET', async () => {
     const res = await callConfig('GET')

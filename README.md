@@ -77,6 +77,9 @@ and run `npm run dev` on port 5173.
 | `VITE_JELLYFIN_SERVER` | empty | Direct development address and fallback for older installations. |
 | `VITE_JELLYSEERR_TARGET` | empty | Initial Jellyseerr destination until saved in Dashboard → Connections. |
 | `PORT` | `4173` | Port the Node server listens on. |
+| `LITEFLIX_INVITE_URL` | empty | Where an invite code is redeemed. Adds a link to the sign-in page. |
+| `LITEFLIX_APP_SERVER_URL` | empty | Server address for TV and phone apps. Adds setup steps to Settings. |
+| `LITEFLIX_CLASSIC_URL` | empty | Standard Jellyfin web player. Adds a link to Settings. |
 | `LITEFLIX_CONFIG` | `./liteflix.runtime.json` | Runtime configuration file. Mount its directory in containers. |
 | `LITEFLIX_DIST` | `./dist` | Built website directory. |
 

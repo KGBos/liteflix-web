@@ -66,7 +66,7 @@
   padding: 13px;
 }
 .lf-login blockquote { user-select: all; }
-.lf-login button {
+.lf-login button, .lf-login form > a {
   display: block;
   color: var(--muted);
   font-size: 14px;
@@ -74,7 +74,13 @@
   min-height: 44px;
   cursor: pointer;
 }
-.lf-login button:hover { text-decoration: underline; }
+.lf-login form > a {
+  display: grid;
+  place-items: center;
+  width: fit-content;
+  margin-top: 0;
+}
+.lf-login button:hover, .lf-login form > a:hover { text-decoration: underline; }
 .lf-login :focus-visible { outline: 2px solid #528aff; outline-offset: 2px; }
 .lf-password { position: relative; }
 .lf-password input { padding-right: 68px; }

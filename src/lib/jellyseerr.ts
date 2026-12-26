@@ -244,6 +244,12 @@ export interface PublicRuntimeConfig {
   jellyseerrConfigured?: boolean
   /** The Jellyfin address this install was configured with. May be absent. */
   jellyfinServer?: string
+  /** Where someone with an invite code creates their account. */
+  inviteUrl?: string
+  /** The address TV and phone apps sign in to. */
+  appServerUrl?: string
+  /** The standard Jellyfin web player. */
+  classicUrl?: string
 }
 
 export interface RuntimeConfig extends PublicRuntimeConfig {
