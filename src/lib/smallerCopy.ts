@@ -44,9 +44,9 @@ export function isAbove1080p(source?: MediaSourceInfo | null): boolean {
   return (video?.Width ?? 0) > 1920 || (video?.Height ?? 0) > 1088
 }
 
-/** Whether this plan has the server re-encoding a picture above 1080p. */
-export function convertsLargePicture(plan: StreamPlan, burnsSubtitles = false): boolean {
-  if (plan.playMethod !== 'Transcode' || !isAbove1080p(plan.mediaSource)) return false
+/** Whether this plan has the server re-encoding the picture. */
+export function convertsPicture(plan: StreamPlan, burnsSubtitles = false): boolean {
+  if (plan.playMethod !== 'Transcode') return false
   if (burnsSubtitles) return true
   let reasons: string
   try {
@@ -55,6 +55,25 @@ export function convertsLargePicture(plan: StreamPlan, burnsSubtitles = false): 
     return false
   }
   return reasons.split(',').some((reason) => PICTURE_REASONS.has(reason.trim()))
+}
+
+/** Whether that picture is above 1080p. */
+export function convertsLargePicture(plan: StreamPlan, burnsSubtitles = false): boolean {
+  return isAbove1080p(plan.mediaSource) && convertsPicture(plan, burnsSubtitles)
+}
+
+/**
+ * Whether Auto may ask for less than the original.
+ *
+ * Anything less has to be encoded live. liteflix-server does that at about half
+ * the speed a 1080p film plays, and one viewer's conversion takes all of it. So
+ * a ceiling only helps where it leads to a smaller copy. Without one, the
+ * original buffers no worse on a slow connection, and the server stays free
+ * for everyone else.
+ */
+export function mayLowerQuality(item?: BaseItemDto | null, sourceId?: string): boolean {
+  const sources = item?.MediaSources ?? []
+  return isAbove1080p(sources.find((source) => source.Id === sourceId) ?? sources[0])
 }
 
 /**

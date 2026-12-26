@@ -72,10 +72,12 @@ import {
 import {
   convertedVariants,
   convertsLargePicture,
+  convertsPicture,
   findSmallerCopy,
   isAbove1080p,
   latestPosition,
   matchingTrack,
+  mayLowerQuality,
 } from '../lib/smallerCopy'
 import { QueuePanel } from '../components/QueuePanel'
 import { UpNext, upNextLeadSeconds } from '../components/UpNext'
@@ -313,18 +315,21 @@ export function Player() {
     the connection measured before the first frame, and `autoDrop` is where
     repeated buffering has since pushed it. Both are ignored the moment someone
     picks a figure themselves; a manual choice is a decision, not a hint.
+    Both only apply where less than the original is any use: `mayLowerQuality`.
   */
   const chosen = bitrateOverride ?? settings.maxBitrate
   const auto = chosen === 0
   const [autoDrop, setAutoDrop] = useState<{ itemId: string; bps: number; startup?: boolean } | null>(null)
-  const bandwidth = useBandwidth(auto, item?.Id ?? null)
+  const capped = auto && mayLowerQuality(item, requestedSource)
+  const bandwidth = useBandwidth(capped, item?.Id ?? null)
+  const measuredBitrate = capped && bandwidth.measured ? bandwidth.bps : null
   const noteBandwidth = bandwidth.note
   const currentDrop = autoDrop?.itemId === item?.Id ? autoDrop : null
   const droppedBitrate = currentDrop?.bps
   const startupFallback = auto && currentDrop?.startup === true
   // Without evidence of a slow link, let Jellyfin negotiate without a guessed cap.
-  const uncappedStart = auto && droppedBitrate == null && !bandwidth.measured
-  const effectiveBitrate = auto ? (droppedBitrate ?? (bandwidth.measured ? bandwidth.bps : 0) ?? 0) : chosen
+  const uncappedStart = auto && droppedBitrate == null && measuredBitrate == null
+  const effectiveBitrate = auto ? (droppedBitrate ?? measuredBitrate ?? 0) : chosen
   /** A step-down, said out loud. Keyed so two in a row both animate. */
   const [qualityNotice, setQualityNotice] = useState<{ text: string; key: number } | null>(null)
 
@@ -395,7 +400,7 @@ export function Player() {
       is the unlimited one this whole feature exists to stop sending. The wait
       is one small download, and only when nothing was measured recently.
     */
-    enabled: Boolean(item?.Id) && (!auto || bandwidth.bps != null),
+    enabled: Boolean(item?.Id) && (!capped || bandwidth.bps != null),
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
@@ -439,17 +444,22 @@ export function Player() {
     if (!copy?.Id || !item?.Id || !resolvedPlan) return
     const from = resolvedPlan.mediaSource
     const to = copy.MediaSources?.[0]
-    // Once this file has had its subtitles chosen, none showing means Off, and
-    // neither the link nor the viewer's defaults may turn them back on.
-    const chosen = [seededSubRef.current, autoPickedRef.current].includes(from.Id ?? '')
+    // None showing is only the viewer's choice if they turned them off. This
+    // file may simply have had none to show, and the copy may.
     const showing = burnedSubIndex ?? textTrackIndex ?? undefined
-    if (chosen && showing == null) autoPickedRef.current = to?.Id ?? undefined
-    const subtitle = matchingTrack(
-      'Subtitle',
-      showing ?? (chosen ? undefined : numberParam('subtitle')),
-      from,
-      to,
-    )
+    const remembered = recallSubtitleChoice(subtitleMemoryKey(item))
+    const turnedOff =
+      showing == null &&
+      (subtitleShownRef.current === from.Id || remembered?.kind === 'off')
+    if (turnedOff) autoPickedRef.current = to?.Id ?? undefined
+    const subtitle = turnedOff
+      ? undefined
+      : matchingTrack('Subtitle', showing ?? numberParam('subtitle'), from, to)
+    // Nothing to carry over by track, so the copy picks for itself. It is the
+    // same film, so what was remembered for this file holds there too.
+    if (!turnedOff && subtitle == null && !recallSubtitleChoice(subtitleMemoryKey(copy))) {
+      rememberSubtitleChoice(subtitleMemoryKey(copy), remembered)
+    }
     // Mid-film the place is where the viewer is. On opening, it is wherever
     // they last got to in either copy.
     const seconds = watchedRef.current
@@ -644,10 +654,11 @@ export function Player() {
     }
     video.addEventListener('playing', onPlaying)
     video.addEventListener('error', onError)
-    if (uncappedStart) startupTimer = window.setTimeout(retryStartup, 8_000)
-    else if (startupFallback) {
-      startupTimer = window.setTimeout(() => setError('Playback did not start. Check your connection and retry.'), 15_000)
-    }
+    const giveUp = () => setError('Playback did not start. Check your connection and retry.')
+    // A file that is only slow to open would open no faster converted.
+    if (uncappedStart && !capped) startupTimer = window.setTimeout(giveUp, 30_000)
+    else if (uncappedStart) startupTimer = window.setTimeout(retryStartup, 8_000)
+    else if (startupFallback) startupTimer = window.setTimeout(giveUp, 15_000)
 
     const seekToTarget = () => {
       if (cancelled) return
@@ -728,7 +739,7 @@ export function Player() {
       video.load()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item?.Id, plan, startupFallback, uncappedStart])
+  }, [capped, item?.Id, plan, startupFallback, uncappedStart])
 
   /*
     The speed the viewer chose, as opposed to the rate the element happens to
@@ -817,6 +828,8 @@ export function Player() {
   useEffect(() => {
     const video = videoRef.current
     if (!video || !plan || !auto || !item?.Id) return
+    // Lowering an original at 1080p or below would only start a conversion.
+    if (!capped && !convertsPicture(plan, burnedSubIndex != null)) return
     const activeItemId = item.Id
 
     /*
@@ -895,7 +908,7 @@ export function Player() {
       video.removeEventListener('playing', onPlaying)
       clearLongTimer()
     }
-  }, [auto, effectiveBitrate, item?.Id, noteBandwidth, plan, uncappedStart])
+  }, [auto, burnedSubIndex, capped, effectiveBitrate, item?.Id, noteBandwidth, plan, uncappedStart])
 
   // The notice is an aside, not a dialog: it says what happened and goes away.
   useEffect(() => {
@@ -1396,6 +1409,13 @@ export function Player() {
     the same film still gets a choice made for it.
   */
   const autoPickedRef = useRef<string | undefined>(undefined)
+  /** The file that last had subtitles on screen, so none now means turned off. */
+  const subtitleShownRef = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (plan && (burnedSubIndex ?? textTrackIndex) != null) {
+      subtitleShownRef.current = plan.mediaSource.Id ?? undefined
+    }
+  }, [plan, burnedSubIndex, textTrackIndex])
   useEffect(() => {
     if (!plan || requestedSub != null) return
     if (autoPickedRef.current === plan.mediaSource.Id) return
@@ -2063,8 +2083,8 @@ export function Player() {
           bufferedAhead={Math.max(0, buffered - currentTime)}
           ceiling={
             auto
-              ? `Auto · ${effectiveBitrate ? formatMbps(effectiveBitrate) : 'measuring'}${
-                  autoDrop != null ? ' (lowered)' : bandwidth.measured ? ' (measured)' : ' (estimated)'
+              ? `Auto · ${effectiveBitrate ? formatMbps(effectiveBitrate) : bandwidth.measuring ? 'measuring' : 'original'}${
+                  autoDrop != null ? ' (lowered)' : measuredBitrate != null ? ' (measured)' : ''
                 }`
               : formatMbps(chosen)
           }
@@ -2578,7 +2598,7 @@ export function Player() {
                         hint={
                           auto && autoDrop != null
                             ? 'Lowered after buffering'
-                            : auto && !bandwidth.measured && bandwidth.bps != null
+                            : capped && !bandwidth.measured && bandwidth.bps != null
                               ? 'Estimated — the speed test did not answer'
                               : undefined
                         }

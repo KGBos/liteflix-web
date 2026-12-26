@@ -10,6 +10,7 @@ import {
   isAbove1080p,
   latestPosition,
   matchingTrack,
+  mayLowerQuality,
   pickSmallerCopy,
 } from '../smallerCopy'
 
@@ -49,6 +50,20 @@ describe('convertsLargePicture', () => {
     expect(convertsLargePicture(plan('SubtitleCodecNotSupported'), true)).toBe(true)
     // Not burned in: that reason is about a track `resolveStream` switches off.
     expect(convertsLargePicture(plan('SubtitleCodecNotSupported'))).toBe(false)
+  })
+})
+
+describe('mayLowerQuality', () => {
+  it('is only for titles above 1080p, which may have a smaller copy', () => {
+    expect(mayLowerQuality(film('a', source(3840, 1600)))).toBe(true)
+    expect(mayLowerQuality(film('a', source(1920, 1080)))).toBe(false)
+    expect(mayLowerQuality(null)).toBe(false)
+  })
+
+  it('goes by the version that was asked for', () => {
+    const item = { MediaSources: [{ ...source(3840, 1600), Id: 'uhd' }, { ...source(1920, 1080), Id: 'hd' }] }
+    expect(mayLowerQuality(item as BaseItemDto, 'hd')).toBe(false)
+    expect(mayLowerQuality(item as BaseItemDto, 'uhd')).toBe(true)
   })
 })
 

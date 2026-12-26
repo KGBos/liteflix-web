@@ -49,13 +49,14 @@ async function initialize(request: APIRequestContext, name: string, password: st
   await expect.poll(async () => {
     const data = await api('/Items?Recursive=true&IncludeItemTypes=Movie&UserId=' + User.Id, undefined, AccessToken)
     for (const movie of data.Items) movieIds.set(movie.Name, movie.Id)
+    const tasks = await api('/ScheduledTasks', undefined, AccessToken)
+    const scan = tasks.find((task: { Key: string }) => task.Key === 'RefreshLibrary')
+    // A movie is listed before the scan has read its length, and until then
+    // Jellyfin saves every position in it as 0.
+    if (scan?.State !== 'Idle') return 0
     // Jellyfin 12 scans on first start and can drop a scan asked for meanwhile, so ask again once idle.
-    if (movieIds.size === 0) {
-      const tasks = await api('/ScheduledTasks', undefined, AccessToken)
-      const scan = tasks.find((task: { Key: string }) => task.Key === 'RefreshLibrary')
-      if (scan?.State === 'Idle') await api('/ScheduledTasks/Running/' + scan.Id, {}, AccessToken)
-    }
-    return movieIds.size
+    if (movieIds.size === 0) await api('/ScheduledTasks/Running/' + scan.Id, {}, AccessToken)
+    return data.Items.filter((movie: { RunTimeTicks?: number }) => movie.RunTimeTicks).length
   }, { timeout: 60_000, intervals: [2_000] }).toBe(9)
 
   async function savedPosition(id: string) {
@@ -121,7 +122,11 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
     await page.goto('/')
     await page.getByLabel('Username').fill(username)
     await page.getByLabel('Password', { exact: true }).fill(password)
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    const [answer] = await Promise.all([
+      page.waitForResponse(response => /\/Users\/AuthenticateByName$/i.test(new URL(response.url()).pathname)),
+      page.getByRole('button', { name: 'Sign in', exact: true }).click(),
+    ])
+    expect(answer.status(), 'browser sign-in').toBe(200)
     await page.waitForFunction(() => Boolean(localStorage.getItem('liteflix.session')))
     return page
   }
@@ -176,12 +181,13 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
   expect(await frame(reopened)).toBeGreaterThan(encoded)
   await reopened.context().close()
 
-  // Direct Play priority is now on main. Both the candidate and its base
-  // must pass the same playback contract.
+  // Both the candidate and its base must pass the same playback contract, but
+  // the base may still convert a 1080p film for a slow connection.
+  const baseline = Boolean(process.env.LITEFLIX_COMPARE_BASELINE)
   const scenarios = [
     { name: 'Fast', probe: 0, direct: true },
     { name: 'Failed', probe: 'fail' as const, direct: true },
-    { name: 'Slow', probe: 950, direct: false },
+    { name: 'Slow', probe: 950, direct: true },
     { name: 'Manual', probe: 'fail' as const, cap: 4_000_000, direct: false },
     { name: 'Recovery', probe: 'fail' as const, rejectOriginal: true, direct: false },
     { name: 'Remux', probe: 0, direct: false },
@@ -222,10 +228,11 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
         console.log('Jellyfin comparison ' + JSON.stringify({
           scenario: scenario.name, direct: successfulOriginal, hls, caps, originalRequests, startupMs, stalls,
         }))
+        if (scenario.name === 'Slow' && baseline) return
         expect(successfulOriginal).toBe(scenario.direct)
         if (scenario.direct) expect(hls).toBe(false)
         if (scenario.cap) expect(caps).toEqual([scenario.cap])
-        if (scenario.name === 'Slow') expect(caps[0]).toBeLessThan(8_000_000)
+        if (scenario.name === 'Slow') expect(caps).toEqual([120_000_000])
         if (scenario.name === 'Failed' || scenario.name === 'Recovery') {
           expect(caps).toEqual(scenario.name === 'Recovery' ? [120_000_000, 8_000_000] : [120_000_000])
         }

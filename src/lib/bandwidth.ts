@@ -163,6 +163,7 @@ export async function measureBitrate(
   const started = now()
   let size: number | null = PROBE_SIZES[0]
   let raw: number | null = null
+  let warmed = false
 
   while (size != null) {
     let result: ProbeResult
@@ -174,8 +175,20 @@ export async function measureBitrate(
     // A zero-byte body is a route answering 200 with nothing, which measures as
     // a connection of zero rather than as the failure it is.
     if (result.bytes <= 0) break
-    raw = bitsPerSecond(result.bytes, result.elapsedMs)
-    size = nextProbeSize(raw, size, budgetMs - (now() - started))
+    const reading = bitsPerSecond(result.bytes, result.elapsedMs)
+    // Only the repeat below may keep the better of two readings. A larger probe
+    // always replaces a smaller one, which can be a short burst.
+    raw = size === PROBE_SIZES[0] ? Math.max(raw ?? 0, reading) : reading
+    const msLeft: number = budgetMs - (now() - started)
+    const next = nextProbeSize(raw, size, msLeft)
+    // The first probe also pays for opening the connection, so a small one far
+    // from the server times the distance. Ask the open connection once more
+    // before believing it is slow.
+    if (!warmed && nextProbeSize(raw, size) == null && size === PROBE_SIZES[0] && result.elapsedMs < msLeft) {
+      warmed = true
+      continue
+    }
+    size = next
   }
 
   if (raw == null) return { bps: FALLBACK_BPS, rawBps: null, measured: false }

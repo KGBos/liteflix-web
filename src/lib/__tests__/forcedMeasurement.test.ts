@@ -28,20 +28,32 @@ function stubSessionStorage() {
 beforeEach(stubSessionStorage)
 afterEach(() => vi.unstubAllGlobals())
 
-/** An api whose probe resolves only when told to. */
+/** An api whose probes resolve only when told to, and from then on by themselves. */
 function fakeApi() {
   const asked: number[] = []
   let release: (() => void) | null = null
+  let released = false
   const api = {
     bitrateTest: (size: number) => {
       asked.push(size)
       return new Promise<{ bytes: number; elapsedMs: number }>((resolve) => {
         release = () => resolve({ bytes: size, elapsedMs: 1_000 })
+        if (released) release()
       })
     },
   } as unknown as JellyfinApi
-  return { api, asked, release: () => release?.() }
+  return {
+    api,
+    asked,
+    release: () => {
+      released = true
+      release?.()
+    },
+  }
 }
+
+/** What testing a slow line once asks for. */
+const ONE_TEST = [PROBE_SIZES[0], PROBE_SIZES[0]]
 
 async function measure(force = false) {
   const { api, asked, release } = fakeApi()
@@ -54,7 +66,7 @@ describe('a measurement somebody asked for', () => {
   it('ignores a figure the cache would have answered with', async () => {
     await measure()
     const { asked } = await measure(true)
-    expect(asked).toEqual([PROBE_SIZES[0]])
+    expect(asked).toEqual(ONE_TEST)
   })
 
   it('still answers from the cache when nobody forced it', async () => {
@@ -79,7 +91,7 @@ describe('a measurement somebody asked for', () => {
     release()
     const [a, b] = await Promise.all([warmup, pressed])
     expect(a).toEqual(b)
-    expect(asked).toEqual([PROBE_SIZES[0]])
+    expect(asked).toEqual(ONE_TEST)
   })
 
   it('reports the raw speed as well as the ceiling Auto will ask for', async () => {

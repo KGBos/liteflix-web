@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 const origin = 'http://127.0.0.1:4173'
 
@@ -157,11 +157,13 @@ test('does not call a title 4K-only when the search for a copy failed', async ({
   await expect(page.getByRole('alertdialog')).toContainText('could not check for a smaller copy')
 })
 
-test('keeps subtitles off through a copy switch', async ({ context, page }) => {
+const subtitle = (Index: number, Language: string, DisplayTitle: string) =>
+  ({ Type: 'Subtitle', Codec: 'webvtt', Index, Language, DisplayTitle, IsTextSubtitleStream: true })
+const english = subtitle(2, 'eng', 'English')
+
+/** Both copies play, until a lower quality is chosen for the 4K one. */
+async function mockSubtitles(context: BrowserContext, tracks: Record<string, object[]>) {
   await mockLibrary(context, true, { position: 0, playsAbove: 50_000_000 })
-  const english = {
-    Type: 'Subtitle', Codec: 'webvtt', Index: 2, Language: 'eng', DisplayTitle: 'English', IsTextSubtitleStream: true,
-  }
   await context.route(/\/PlaybackInfo/, async route => {
     const id = /Items\/(uhd|hd)/.exec(route.request().url())![1]
     const [width, height] = id === 'hd' ? [1920, 800] : [3840, 1600]
@@ -169,24 +171,104 @@ test('keeps subtitles off through a copy switch', async ({ context, page }) => {
     return route.fulfill({ json: { PlaySessionId: 'playback', MediaSources: [{
       Id: id, Container: 'webm', SupportsDirectPlay: plays, SupportsTranscoding: true,
       TranscodingUrl: '/Videos/uhd/stream.webm?TranscodeReasons=ContainerBitrateExceedsLimit',
-      MediaStreams: [video(width, height), english],
+      MediaStreams: [video(width, height), ...tracks[id]],
     }] } })
   })
   await context.route(url => url.pathname === '/jellyfin/Items', route => route.fulfill({ json: { Items: [{
-    ...film('hd', 1920, 800), MediaSources: [{ Id: 'hd', MediaStreams: [video(1920, 800), english] }],
+    ...film('hd', 1920, 800), MediaSources: [{ Id: 'hd', MediaStreams: [video(1920, 800), ...tracks.hd] }],
   }] } }))
-  const showing = () => page.locator('video').evaluate((v: HTMLVideoElement) =>
-    Array.from(v.textTracks).some(track => track.mode === 'showing'))
+}
 
-  await page.goto('/watch/uhd?subtitle=2')
-  await expect.poll(showing).toBe(true)
-  await page.keyboard.press('c')
-  await expect.poll(showing).toBe(false)
+const showing = (page: Page) => page.locator('video').evaluate((v: HTMLVideoElement) =>
+  Array.from(v.textTracks).some(track => track.mode === 'showing'))
 
+async function switchCopy(page: Page) {
   await page.mouse.move(200, 200)
   await page.getByRole('button', { name: 'Playback settings' }).click()
   await page.getByRole('button', { name: '1080p — 8 Mbps' }).click()
+  await expect(page).toHaveURL(/\/watch\/hd/)
+  await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
+}
+
+test('keeps subtitles off through a copy switch', async ({ context, page }) => {
+  await mockSubtitles(context, { uhd: [english], hd: [english] })
+  await page.goto('/watch/uhd?subtitle=2')
+  await expect.poll(() => showing(page)).toBe(true)
+  await page.keyboard.press('c')
+  await expect.poll(() => showing(page)).toBe(false)
+
+  await switchCopy(page)
+  expect(await showing(page)).toBe(false)
+})
+
+test('shows subtitles after a copy switch when only the new copy has them', async ({ context, page }) => {
+  await mockSubtitles(context, { uhd: [subtitle(2, 'fre', 'French')], hd: [english] })
+  await context.addInitScript(() => {
+    const settings = JSON.parse(localStorage.getItem('liteflix.settings') ?? '{}')
+    localStorage.setItem('liteflix.settings', JSON.stringify({ ...settings, subtitleLanguage: 'eng' }))
+  })
+  await page.goto('/watch/uhd')
+  await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
+  expect(await showing(page)).toBe(false)
+
+  await switchCopy(page)
+  await expect.poll(() => showing(page)).toBe(true)
+})
+
+test('uses the language remembered for the film after a copy switch', async ({ context, page }) => {
+  await mockSubtitles(context, { uhd: [subtitle(2, 'fre', 'French')], hd: [english] })
+  await context.addInitScript(() => {
+    const settings = JSON.parse(localStorage.getItem('liteflix.settings') ?? '{}')
+    localStorage.setItem('liteflix.settings', JSON.stringify({ ...settings, subtitleLanguage: 'spa' }))
+    localStorage.setItem('liteflix.subtitleChoice', JSON.stringify({
+      uhd: { choice: { kind: 'language', language: 'eng' }, at: 1 },
+    }))
+  })
+  await page.goto('/watch/uhd')
+  await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
+
+  await switchCopy(page)
+  await expect.poll(() => showing(page)).toBe(true)
+})
+
+/** Auto, on a line the speed test calls slow. Records every ceiling asked for. */
+async function mockSlowLine(context: BrowserContext) {
+  await mockLibrary(context, true, { position: 0, playsAbove: 50_000_000 })
+  await context.addInitScript(() => localStorage.setItem('liteflix.settings', JSON.stringify({ maxBitrate: 0 })))
+  await context.route(/\/Playback\/BitrateTest/, async route => {
+    await new Promise(resolve => setTimeout(resolve, 700))
+    return route.fulfill({ body: Buffer.alloc(500_000) })
+  })
+  const caps: string[] = []
+  context.on('request', request => {
+    const id = /Items\/(uhd|hd)\/PlaybackInfo/.exec(request.url())?.[1]
+    if (id) caps.push(id + ' ' + request.postDataJSON().MaxStreamingBitrate)
+  })
+  return caps
+}
+
+test('plays a 1080p original on a slow line, and keeps it when it buffers', async ({ context, page }) => {
+  const caps = await mockSlowLine(context)
+  await page.goto('/watch/hd')
+  const time = () => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)
+  await expect.poll(time).toBeGreaterThan(0)
+
+  await page.locator('video').evaluate((v: HTMLVideoElement) => {
+    for (let i = 0; i < 4; i++) {
+      v.dispatchEvent(new Event('waiting'))
+      v.dispatchEvent(new Event('playing'))
+    }
+  })
+  const before = await time()
+  await expect.poll(time).toBeGreaterThan(before + 1)
+  await expect(page.getByText('Lowered quality')).toHaveCount(0)
+  expect(caps).toEqual(['hd 120000000'])
+})
+
+test('plays the 1080p copy of a 4K film on a slow line', async ({ context, page }) => {
+  const caps = await mockSlowLine(context)
+  await page.goto('/watch/uhd')
   await expect(page).toHaveURL(/\/watch\/hd$/)
   await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
-  expect(await showing()).toBe(false)
+  expect(caps.at(-1)).toBe('hd 120000000')
 })

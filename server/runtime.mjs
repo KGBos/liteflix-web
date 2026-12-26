@@ -200,12 +200,15 @@ function readBody(req) {
   })
 }
 
+/** How long Jellyseerr may go silent before the browser is told it failed. */
+const SEERR_TIMEOUT_MS = 30_000
+
 /**
  * Forwards /jellyseerr/* to the configured address. Shared by the dev server
  * and the production one so there is a single implementation to reason about.
  * Returns true if it handled the request.
  */
-export async function proxyJellyseerr(req, res) {
+export async function proxyJellyseerr(req, res, timeoutMs = SEERR_TIMEOUT_MS) {
   if (!req.url?.startsWith('/jellyseerr')) return false
 
   const { jellyseerrTarget } = await readConfig()
@@ -233,15 +236,21 @@ export async function proxyJellyseerr(req, res) {
     },
     (upstreamRes) => {
       res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers)
+      // Headers are already gone, so cutting the connection is the only way
+      // left to say the rest is not coming. pipe() alone would wait for ever.
+      upstreamRes.on('error', () => res.destroy())
       upstreamRes.pipe(res)
     },
   )
 
+  upstream.setTimeout(timeoutMs, () => upstream.destroy(new Error('it took too long to answer')))
   upstream.on('error', (err) => {
+    if (res.headersSent) return res.destroy()
     res.writeHead(502, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({ message: `Could not reach Jellyseerr: ${err.message}` }))
   })
 
+  res.once('close', () => { if (!res.writableFinished) upstream.destroy() })
   req.pipe(upstream)
   return true
 }
