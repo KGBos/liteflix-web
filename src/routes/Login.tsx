@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { connectJellyseerr } from '../lib/jellyseerrConnect'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { takeSessionExpiredNotice } from '../lib/sessionExpiry'
+import { useSiteLinks } from '../lib/useSiteLinks'
 
 import './login.css'
 
@@ -20,6 +21,7 @@ export function Login({ onSuccess }: { onSuccess: (origin: DOMRect) => void }) {
   const [copied, setCopied] = useState(false)
   const { signIn } = useAuth()
   const queryClient = useQueryClient()
+  const { inviteUrl } = useSiteLinks()
   useDocumentTitle('Sign in')
 
   const [username, setUsername] = useState('')
@@ -99,6 +101,7 @@ export function Login({ onSuccess }: { onSuccess: (origin: DOMRect) => void }) {
               setShowPassword(false)
               setRecover(true)
             }}>Forgot password?</button>
+            {inviteUrl && <a href={inviteUrl}>I have an invite code</a>}
           </form>
         )}
         <div role="alert">{error ?? (!recover && sessionEnded ? 'Session expired. Please sign in again.' : '')}</div>

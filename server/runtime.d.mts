@@ -5,6 +5,13 @@ export interface LiteflixRuntimeConfig {
   jellyfinServer?: string
 }
 
+export interface PublicLinks {
+  inviteUrl: string
+  appServerUrl: string
+  classicUrl: string
+}
+
+export function publicLinks(env?: Record<string, string | undefined>): PublicLinks
 export function readConfig(): Promise<LiteflixRuntimeConfig>
 export function writeConfig(next: Partial<LiteflixRuntimeConfig>): Promise<LiteflixRuntimeConfig>
 export function getTrustedJellyfinServer(config: LiteflixRuntimeConfig): string | null

@@ -111,6 +111,29 @@ export async function isJellyfinAdmin({ server, token }) {
   }
 }
 
+/** A link to show people, kept whole. Only http(s), and never with a login in it. */
+function publicUrl(value) {
+  try {
+    const url = new URL(value?.trim())
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password) return ''
+    return url.pathname === '/' && !url.search && !url.hash ? url.origin : url.href
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Addresses the sign-in page and Settings may show to anyone. Each is optional
+ * and hides its part of the page when unset.
+ */
+export function publicLinks(env = process.env) {
+  return {
+    inviteUrl: publicUrl(env.LITEFLIX_INVITE_URL),
+    appServerUrl: publicUrl(env.LITEFLIX_APP_SERVER_URL),
+    classicUrl: publicUrl(env.LITEFLIX_CLASSIC_URL),
+  }
+}
+
 /** Handles GET/PUT of the runtime config. Returns true if it took the request. */
 export async function handleConfigRequest(req, res) {
   if (!req.url?.startsWith('/__liteflix/config')) return false
@@ -130,6 +153,7 @@ export async function handleConfigRequest(req, res) {
       res.end(
         JSON.stringify({
           ...config,
+          ...publicLinks(),
           jellyseerrConfigured: Boolean(config.jellyseerrTarget),
         }),
       )
@@ -139,6 +163,7 @@ export async function handleConfigRequest(req, res) {
         JSON.stringify({
           jellyseerrConfigured: Boolean(config.jellyseerrTarget),
           jellyfinServer: '',
+          ...publicLinks(),
         }),
       )
     }

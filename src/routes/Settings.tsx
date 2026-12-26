@@ -14,12 +14,14 @@ import {
 import { CLIENT_NAME, CLIENT_VERSION, deviceId } from '../lib/api'
 import { ConnectionTest } from '../components/ConnectionTest'
 import { JellyseerrSection } from '../components/JellyseerrSection'
+import { ChangePassword } from '../components/ChangePassword'
 import { ProfilePictureControl } from '../components/ProfilePictureControl'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { pageTitle } from '../lib/pageTitle'
 import { MOTION_LABELS, MOTION_PREFERENCES, type MotionPreference } from '../lib/motion'
 import { THEME_LABELS, THEME_PREFERENCES, type ThemePreference } from '../lib/theme'
 import { useCultures } from '../lib/queries'
+import { useSiteLinks } from '../lib/useSiteLinks'
 import {
   SUBTITLE_FONT_LABELS,
   SUBTITLE_FONTS,
@@ -66,6 +68,7 @@ export function Settings() {
   const isAdmin = useIsAdmin()
   const [confirmReset, setConfirmReset] = useState(false)
   const resetId = useId()
+  const { appServerUrl, classicUrl } = useSiteLinks()
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-24 pt-24 sm:px-8 sm:pt-28">
@@ -84,7 +87,7 @@ export function Settings() {
           </Row>
         )}
         <Field label="Signed in as" value={session?.userName ?? '—'} />
-        <Field label="Server" value={session?.server ?? '—'} />
+        <Field label="Server" value={appServerUrl || (session?.server ?? '—')} />
         <Field label="This device" value={deviceId().slice(0, 8)} mono />
         {isAdmin && (
           <Row label="Server administration" hint="Manage users, tasks, and activity.">
@@ -96,6 +99,7 @@ export function Settings() {
             </Link>
           </Row>
         )}
+        <ChangePassword />
         <DeviceProfiles server={session?.server ?? ''} currentUserId={session?.userId} />
         <Row
           label="Switch user"
@@ -121,6 +125,37 @@ export function Settings() {
         </Row>
       </Section>
 
+      {appServerUrl && (
+        <Section title="Watch on your TV or phone">
+          <ol className="list-decimal space-y-2 py-4 pl-9 pr-4 text-sm marker:text-white/45">
+            <li>
+              Install the free Jellyfin app from your app store. On iPhone, iPad or Apple TV, Infuse
+              works too.
+            </li>
+            <li>
+              When it asks for a server, enter{' '}
+              <span className="select-all font-mono">{appServerUrl}</span>.
+            </li>
+            <li>Sign in with the username and password you use here.</li>
+          </ol>
+        </Section>
+      )}
+
+      {classicUrl && (
+        <Section title="Standard Jellyfin player">
+          <Row
+            label="Prefer the original?"
+            hint="Same library and account. It also has options this site lacks, such as Quick Connect and library order."
+          >
+            <a
+              href={classicUrl}
+              className="rounded border border-white/20 px-4 py-2 text-sm transition hover:border-white/50"
+            >
+              Open Jellyfin
+            </a>
+          </Row>
+        </Section>
+      )}
 
       <Section title="Offline recommendations">
         <RecommendationSettings />

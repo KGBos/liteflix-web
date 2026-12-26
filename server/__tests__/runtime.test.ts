@@ -97,6 +97,30 @@ afterAll(async () => {
   rmSync(tmpDir, { recursive: true, force: true })
 })
 
+describe('public links', () => {
+  it('keeps the whole address and refuses unsafe ones', () => {
+    const invite = (value: string) => runtime.publicLinks({ LITEFLIX_INVITE_URL: value }).inviteUrl
+    expect(invite('https://join.example/register?flow=invite')).toBe('https://join.example/register?flow=invite')
+    expect(invite('https://join.example/#/register')).toBe('https://join.example/#/register')
+    expect(invite(' https://join.example ')).toBe('https://join.example')
+    expect(invite('https://user:secret@join.example/')).toBe('')
+    expect(invite('join.example/register')).toBe('')
+  })
+
+  it('shows only configured http addresses, to anyone', async () => {
+    process.env.LITEFLIX_INVITE_URL = 'https://join.example/join'
+    process.env.LITEFLIX_CLASSIC_URL = 'javascript:alert(1)'
+    try {
+      const { json } = await callConfig('GET')
+      expect(json).toMatchObject({ inviteUrl: 'https://join.example/join', appServerUrl: '', classicUrl: '' })
+      expect(JSON.stringify(json)).not.toContain('internal-seerr')
+    } finally {
+      delete process.env.LITEFLIX_INVITE_URL
+      delete process.env.LITEFLIX_CLASSIC_URL
+    }
+  })
+})
+
 describe('runtime config auth hardening', () => {
   it('redacts jellyseerrTarget for unauthenticated GET', async () => {
     const res = await callConfig('GET')

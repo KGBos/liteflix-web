@@ -1157,6 +1157,18 @@ export class JellyfinApi {
     })
   }
 
+  /**
+   * Changes the signed-in account's own password. Jellyfin answers 403 when the
+   * current one is wrong, and signs the account out everywhere but here.
+   */
+  changeOwnPassword(currentPassword: string, newPassword: string) {
+    return this.request<void>('/Users/Password', {
+      method: 'POST',
+      query: { userId: this.userId },
+      body: JSON.stringify({ CurrentPw: currentPassword, NewPw: newPassword, ResetPassword: false }),
+    })
+  }
+
   /** Admins may set another user's password without knowing the current one. */
   setUserPassword(userId: string, newPassword: string) {
     return this.request<void>('/Users/Password', {
