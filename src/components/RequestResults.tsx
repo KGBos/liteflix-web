@@ -42,13 +42,13 @@ export function RequestResults({
         className={`rounded-xl border border-white/10 bg-ink-soft/50 px-5 py-4 ${standalone ? 'mt-8' : 'mt-12'}`}
       >
         <p className="text-sm text-white/70">
-          Can't find it? Connect Jellyseerr to request titles that aren't in the library.
+          Can't find it? Turn on requests to ask for titles that aren't in the library.
         </p>
         <Link
           to="/settings"
           className="mt-2 inline-block text-xs text-accent underline underline-offset-4"
         >
-          Connect in Settings
+          Turn on in Settings
         </Link>
       </section>
     )
@@ -61,7 +61,7 @@ export function RequestResults({
   if (search.isLoading) {
     return (
       <section className={standalone ? 'mt-8' : 'mt-12'}>
-        <h2 className="mb-4 text-lg font-semibold text-white/80">Request from Jellyseerr</h2>
+        <h2 className="mb-4 text-lg font-semibold text-white/80">Request a title</h2>
         <div className="grid grid-cols-2 gap-x-2.5 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
           {Array.from({ length: 8 }, (_, i) => (
             <div key={i} className="skeleton aspect-2/3 rounded-lg" />
@@ -71,18 +71,25 @@ export function RequestResults({
     )
   }
 
-  if (search.error) return null
+  if (search.error) {
+    return standalone ? (
+      <p className="py-12 text-center text-white/40">
+        Requests aren't available right now. Please try again in a few minutes.
+      </p>
+    ) : null
+  }
   if (results.length === 0) {
     return standalone ? (
-      <p className="py-12 text-center text-white/40">Jellyseerr found nothing for “{term}”.</p>
+      <p className="py-12 text-center text-white/40">Nothing to request matched “{term}”.</p>
     ) : null
   }
 
   return (
     <section className={standalone ? 'mt-8' : 'mt-12'}>
-      <h2 className="mb-1 text-lg font-semibold text-white/80">Request from Jellyseerr</h2>
+      <h2 className="mb-1 text-lg font-semibold text-white/80">Request a title</h2>
       <p className="mb-4 text-sm text-white/40">
-        Titles beyond your library. Requesting sends it to Jellyseerr as you.
+        Not in the library yet. Requests are sent as you, and the title shows up here once it's
+        ready.
       </p>
       <div className="grid grid-cols-2 gap-x-2.5 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
         {results.map((r) => (

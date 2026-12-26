@@ -64,7 +64,7 @@ export function Search() {
               onClick={() => setFilter('jellyseerr')}
               accent
             >
-              Jellyseerr
+              Request
             </Chip>
           )}
         </div>
@@ -138,7 +138,7 @@ export function Search() {
       {showLibrary && groups.isSuccess && found.length === 0 && (
         <p className="py-12 text-center text-white/40">
           Nothing in your libraries matched “{term}”.
-          {seerrAvailable && ' Jellyseerr results are below.'}
+          {seerrAvailable && ' You may be able to request it below.'}
         </p>
       )}
 

@@ -309,7 +309,7 @@ wrong passwords. Temporary limits and connection failures have separate messages
 
 Results are grouped by library — a **Movies** section, a **TV Shows** section,
 one per custom library — with filter chips carrying per-library counts, then a
-**Request from Jellyseerr** shelf underneath. The Jellyseerr chip narrows to
+**Request a title** shelf (Jellyseerr) underneath. The Request chip narrows to
 request results only.
 
 Each library is queried separately (`/Items?parentId=…&searchTerm=…`) with the

@@ -135,7 +135,7 @@ export class JellyseerrError extends Error {
 export class JellyseerrUnreachable extends JellyseerrError {
   constructor() {
     super(
-      'Jellyseerr is not reachable through this app. The /jellyseerr path needs to be forwarded by whatever serves Liteflix.',
+      "Requests aren't available right now. Please try again in a few minutes.",
       0,
     )
   }
@@ -166,7 +166,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (!res.ok) {
-    let message = `Jellyseerr request failed (${res.status})`
+    let message = `The request service didn't accept that (${res.status}).`
     try {
       const body = await res.json()
       if (body?.message) message = body.message
