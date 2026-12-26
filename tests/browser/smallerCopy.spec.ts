@@ -215,6 +215,22 @@ test('shows subtitles after a copy switch when only the new copy has them', asyn
   await expect.poll(() => showing(page)).toBe(true)
 })
 
+test('uses the language remembered for the film after a copy switch', async ({ context, page }) => {
+  await mockSubtitles(context, { uhd: [subtitle(2, 'fre', 'French')], hd: [english] })
+  await context.addInitScript(() => {
+    const settings = JSON.parse(localStorage.getItem('liteflix.settings') ?? '{}')
+    localStorage.setItem('liteflix.settings', JSON.stringify({ ...settings, subtitleLanguage: 'spa' }))
+    localStorage.setItem('liteflix.subtitleChoice', JSON.stringify({
+      uhd: { choice: { kind: 'language', language: 'eng' }, at: 1 },
+    }))
+  })
+  await page.goto('/watch/uhd')
+  await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
+
+  await switchCopy(page)
+  await expect.poll(() => showing(page)).toBe(true)
+})
+
 /** Auto, on a line the speed test calls slow. Records every ceiling asked for. */
 async function mockSlowLine(context: BrowserContext) {
   await mockLibrary(context, true, { position: 0, playsAbove: 50_000_000 })

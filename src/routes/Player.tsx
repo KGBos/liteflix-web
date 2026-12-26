@@ -447,14 +447,19 @@ export function Player() {
     // None showing is only the viewer's choice if they turned them off. This
     // file may simply have had none to show, and the copy may.
     const showing = burnedSubIndex ?? textTrackIndex ?? undefined
+    const remembered = recallSubtitleChoice(subtitleMemoryKey(item))
     const turnedOff =
       showing == null &&
-      (subtitleShownRef.current === from.Id ||
-        recallSubtitleChoice(subtitleMemoryKey(item))?.kind === 'off')
+      (subtitleShownRef.current === from.Id || remembered?.kind === 'off')
     if (turnedOff) autoPickedRef.current = to?.Id ?? undefined
     const subtitle = turnedOff
       ? undefined
       : matchingTrack('Subtitle', showing ?? numberParam('subtitle'), from, to)
+    // Nothing to carry over by track, so the copy picks for itself. It is the
+    // same film, so what was remembered for this file holds there too.
+    if (!turnedOff && subtitle == null && !recallSubtitleChoice(subtitleMemoryKey(copy))) {
+      rememberSubtitleChoice(subtitleMemoryKey(copy), remembered)
+    }
     // Mid-film the place is where the viewer is. On opening, it is wherever
     // they last got to in either copy.
     const seconds = watchedRef.current

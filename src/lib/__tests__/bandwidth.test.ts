@@ -107,6 +107,14 @@ describe('measureBitrate', () => {
     expect(result.bps).toBe(withHeadroom(5_000_000))
   })
 
+  it('believes a larger probe over a short burst', async () => {
+    const result = await measureBitrate(async (size) => {
+      const bps = size === PROBE_SIZES[0] ? 40_000_000 : 16_000_000
+      return { bytes: size, elapsedMs: (size * 8 * 1000) / bps }
+    })
+    expect(result.bps).toBe(withHeadroom(16_000_000))
+  })
+
   it('does not take the wait for a distant server for a slow line', async () => {
     // 100 Mbps, but the first request spends 600 ms opening the connection.
     const sizes: number[] = []
