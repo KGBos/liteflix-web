@@ -5,7 +5,7 @@ import {
   useSaveRuntimeConfig,
 } from '../../lib/queries'
 import { setSetting, useSettings } from '../../lib/settings'
-import { publicSettings } from '../../lib/jellyseerr'
+import { JellyseerrUnreachable, publicSettings } from '../../lib/jellyseerr'
 import { Section, ToggleRow, ToggleRows, Warning } from './controls'
 
 export function ConnectionsPanel() {
@@ -43,7 +43,14 @@ function JellyseerrConnection() {
       const info = await publicSettings()
       setProbe(`Reached ${info.applicationTitle ?? 'Jellyseerr'} through /jellyseerr.`)
     } catch (e) {
-      setProbe(e instanceof Error ? e.message : 'Could not reach Jellyseerr.')
+      // The shared message is written for members; an admin needs the cause.
+      setProbe(
+        e instanceof JellyseerrUnreachable
+          ? 'Jellyseerr is not reachable. The server in front of Liteflix has to forward /jellyseerr to it.'
+          : e instanceof Error
+            ? e.message
+            : 'Could not reach Jellyseerr.',
+      )
     } finally {
       setProbing(false)
       void session.refetch()

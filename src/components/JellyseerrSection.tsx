@@ -33,11 +33,9 @@ export function JellyseerrSection() {
     return (
       <Wrapper>
         <div className="px-4 py-4">
-          <p className="text-sm text-white/70">Not reachable from this app.</p>
+          <p className="text-sm text-white/70">Requests aren't available right now.</p>
           <p className="mt-1 text-xs text-white/45">
-            Jellyseerr sends no CORS headers, so the browser cannot call it directly. Whatever
-            serves Liteflix has to forward <code className="text-white/70">/jellyseerr</code> to it —
-            see the README.
+            Please try again in a few minutes. Everything already in the library still plays.
           </p>
         </div>
       </Wrapper>
@@ -85,24 +83,24 @@ export function JellyseerrSection() {
             {
               onSuccess: () => setPassword(''),
               onError: (err) =>
-                setError(errorText(err, 'Could not sign in to Jellyseerr.')),
+                setError(errorText(err, 'Could not turn on requests.')),
             },
           )
         }}
       >
         {wrongAccount ? (
           <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-            This browser held a Jellyseerr session for a different account, so it was signed out.
-            Sign in below to request as {jellyfin?.userName}.
+            Requests on this browser were set up for a different account, so that account was
+            signed out. Enter your password to request as {jellyfin?.userName}.
           </p>
         ) : autoError ? (
           <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-            Signing in automatically didn't work: {autoError}
+            Requests couldn't be turned on when you signed in: {autoError}
           </p>
         ) : (
           <p className="text-xs text-white/45">
-            Sign in with the same Jellyfin account you use here. Requests are then made as you, so
-            your own limits and approvals apply.
+            Enter your Liteflix username and password once more to ask for titles that aren't in
+            the library.
           </p>
         )}
         <div className="grid gap-2 sm:grid-cols-2">
@@ -132,7 +130,7 @@ export function JellyseerrSection() {
           disabled={!username || signIn.isPending}
           className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold transition hover:bg-accent-hot disabled:opacity-40"
         >
-          {signIn.isPending ? 'Connecting…' : 'Connect Jellyseerr'}
+          {signIn.isPending ? 'Connecting…' : 'Turn on requests'}
         </button>
       </form>
     </Wrapper>
@@ -143,7 +141,7 @@ function Wrapper({ children }: { children: React.ReactNode }) {
   return (
     <section className="mb-8">
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/40">
-        Jellyseerr
+        Requests
       </h2>
       <div className="overflow-hidden rounded-xl border border-white/10 bg-ink-soft/60">
         {children}
