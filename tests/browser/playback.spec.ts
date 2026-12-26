@@ -206,6 +206,7 @@ test('plays on an iPhone, which has no fullscreen for the page', async ({ browse
 
   await page.keyboard.press('f')
   expect(await opened()).toBe(1)
-  await expect(page.getByRole('button', { name: 'Fullscreen', exact: true })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Fullscreen', exact: true }).tap()
+  expect(await opened()).toBe(2)
   await context.close()
 })

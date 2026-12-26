@@ -1163,7 +1163,7 @@ export function Player() {
     syncPlay?.reportBuffering(waiting)
   }, [syncPlay, waiting])
 
-  const onToggleFullscreen = useCallback(() => toggleFullscreen(videoRef.current), [])
+  const onToggleFullscreen = useCallback(() => void toggleFullscreen(videoRef.current), [])
 
   const nudgeActivity = useCallback(() => {
     setControlsVisible(true)

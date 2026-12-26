@@ -22,20 +22,20 @@ export function canFullscreen(): boolean {
  */
 export async function enterPageFullscreen(): Promise<void> {
   if (!pageCanFill()) return
-  await document.documentElement.requestFullscreen().catch(() => {})
+  try {
+    await document.documentElement.requestFullscreen()
+  } catch {
+    // Refused, usually for want of a recent tap. The button is still there.
+  }
 }
 
 /** The fullscreen button: out if we are in, otherwise the best way in. */
-export function toggleFullscreen(video: HTMLVideoElement | null): void {
-  if (document.fullscreenElement) {
-    void document.exitFullscreen().catch(() => {})
-  } else if (pageCanFill()) {
-    void enterPageFullscreen()
-  } else {
-    try {
-      ;(video as AppleVideo | null)?.webkitEnterFullscreen?.()
-    } catch {
-      // Refused until the video has loaded. The button still works after that.
-    }
+export async function toggleFullscreen(video: HTMLVideoElement | null): Promise<void> {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else if (pageCanFill()) await enterPageFullscreen()
+    else (video as AppleVideo | null)?.webkitEnterFullscreen?.()
+  } catch {
+    // Apple's player refuses until the video has loaded. Trying again works.
   }
 }
