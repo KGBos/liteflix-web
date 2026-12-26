@@ -39,12 +39,12 @@ describe('Auto asks for what it measured', () => {
   it('waits for the measurement before resolving the stream', () => {
     // Otherwise playback opens at Jellyfin's 120 Mbps default, then switches —
     // two transcodes, the first of them the one that stalls.
-    expect(code(PLAYER)).toMatch(/enabled:[^\n]*!auto \|\| bandwidth\.bps != null/)
+    expect(code(PLAYER)).toMatch(/enabled:[^\n]*!capped \|\| bandwidth\.bps != null/)
   })
 
   it('hands the measured figure to the stream, not the stored 0', () => {
     expect(code(PLAYER)).toMatch(
-      /effectiveBitrate = auto \? \(droppedBitrate \?\? \(bandwidth\.measured \? bandwidth\.bps : 0\) \?\? 0\) : chosen/,
+      /effectiveBitrate = auto \? \(droppedBitrate \?\? measuredBitrate \?\? 0\) : chosen/,
     )
   })
 
@@ -84,7 +84,7 @@ describe('Auto asks for what it measured', () => {
   })
 
   it('measures per episode, so a binge is not pinned to the first one', () => {
-    expect(code(PLAYER)).toMatch(/useBandwidth\(auto, item\?\.Id \?\? null\)/)
+    expect(code(PLAYER)).toMatch(/useBandwidth\(capped, item\?\.Id \?\? null\)/)
   })
 })
 
@@ -97,7 +97,7 @@ describe('the step-down', () => {
   })
 
   it('does not depend on anything that changes while the clock runs', () => {
-    const deps = source.match(/\}, \[auto, effectiveBitrate, item\?\.Id, noteBandwidth, plan, uncappedStart\]\)/)
+    const deps = source.match(/\}, \[auto, burnedSubIndex, capped, effectiveBitrate, item\?\.Id, noteBandwidth, plan, uncappedStart\]\)/)
     expect(deps).not.toBeNull()
     // `reloadFrom` closes over the current position, so it is a new function on
     // every `timeupdate` — four times a second, each one clearing the timer

@@ -30,20 +30,29 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** An api whose probe resolves when told, and rejects when aborted. */
+/** An api whose probes resolve when told, by themselves from then on, and reject when aborted. */
 function fakeApi() {
   const asked: number[] = []
   let release: (() => void) | null = null
+  let released = false
   const api = {
     bitrateTest: (size: number, signal?: AbortSignal) => {
       asked.push(size)
       return new Promise<{ bytes: number; elapsedMs: number }>((resolve, reject) => {
         signal?.addEventListener('abort', () => reject(new Error('aborted')))
         release = () => resolve({ bytes: size, elapsedMs: 1_000 })
+        if (released) release()
       })
     },
   } as unknown as JellyfinApi
-  return { api, asked, release: () => release?.() }
+  return {
+    api,
+    asked,
+    release: () => {
+      released = true
+      release?.()
+    },
+  }
 }
 
 describe('ensureMeasurement', () => {
@@ -57,7 +66,8 @@ describe('ensureMeasurement', () => {
     // The warm-up and the player are separate components. Two tests at once
     // measure half the connection each and race to write the result.
     expect(a).toEqual(b)
-    expect(asked.filter((size) => size === PROBE_SIZES[0])).toHaveLength(1)
+    // One test of a slow line is two small probes; two tests would be four.
+    expect(asked).toEqual([PROBE_SIZES[0], PROBE_SIZES[0]])
   })
 
   it('gives up at the deadline instead of holding playback open', async () => {
@@ -77,7 +87,7 @@ describe('ensureMeasurement', () => {
     const second = await ensureMeasurement(api)
     // The whole point of the ten-minute cache: episode two does not re-test.
     expect(second).toEqual({ bps: measured.bps, rawBps: null, measured: true })
-    expect(asked).toHaveLength(1)
+    expect(asked).toHaveLength(2)
   })
 
   it('is ready for the next caller once a test has ended', async () => {

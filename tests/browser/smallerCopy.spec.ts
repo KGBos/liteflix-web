@@ -214,3 +214,45 @@ test('shows subtitles after a copy switch when only the new copy has them', asyn
   await switchCopy(page)
   await expect.poll(() => showing(page)).toBe(true)
 })
+
+/** Auto, on a line the speed test calls slow. Records every ceiling asked for. */
+async function mockSlowLine(context: BrowserContext) {
+  await mockLibrary(context, true, { position: 0, playsAbove: 50_000_000 })
+  await context.addInitScript(() => localStorage.setItem('liteflix.settings', JSON.stringify({ maxBitrate: 0 })))
+  await context.route(/\/Playback\/BitrateTest/, async route => {
+    await new Promise(resolve => setTimeout(resolve, 700))
+    return route.fulfill({ body: Buffer.alloc(500_000) })
+  })
+  const caps: string[] = []
+  context.on('request', request => {
+    const id = /Items\/(uhd|hd)\/PlaybackInfo/.exec(request.url())?.[1]
+    if (id) caps.push(id + ' ' + request.postDataJSON().MaxStreamingBitrate)
+  })
+  return caps
+}
+
+test('plays a 1080p original on a slow line, and keeps it when it buffers', async ({ context, page }) => {
+  const caps = await mockSlowLine(context)
+  await page.goto('/watch/hd')
+  const time = () => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)
+  await expect.poll(time).toBeGreaterThan(0)
+
+  await page.locator('video').evaluate((v: HTMLVideoElement) => {
+    for (let i = 0; i < 4; i++) {
+      v.dispatchEvent(new Event('waiting'))
+      v.dispatchEvent(new Event('playing'))
+    }
+  })
+  const before = await time()
+  await expect.poll(time).toBeGreaterThan(before + 1)
+  await expect(page.getByText('Lowered quality')).toHaveCount(0)
+  expect(caps).toEqual(['hd 120000000'])
+})
+
+test('plays the 1080p copy of a 4K film on a slow line', async ({ context, page }) => {
+  const caps = await mockSlowLine(context)
+  await page.goto('/watch/uhd')
+  await expect(page).toHaveURL(/\/watch\/hd$/)
+  await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
+  expect(caps.at(-1)).toBe('hd 120000000')
+})
