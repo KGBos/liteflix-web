@@ -184,3 +184,29 @@ test('retries once at 8 Mbps when Auto gets no playable source after a failed pr
   expect((await presentedFrame(page)).time).toBeGreaterThan(first.time)
   expect(jellyfin.requestedCaps).toEqual([120_000_000, 8_000_000])
 })
+
+test('plays on an iPhone, which has no fullscreen for the page', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  await mockJellyfin(context)
+  await context.addInitScript(() => {
+    Reflect.deleteProperty(Element.prototype, 'requestFullscreen')
+    Object.assign(window, { nativePlayerOpened: 0 })
+    Object.assign(HTMLVideoElement.prototype, {
+      webkitEnterFullscreen() { (window as unknown as { nativePlayerOpened: number }).nativePlayerOpened += 1 },
+    })
+  })
+  const page = await context.newPage()
+  await page.goto(watch)
+  const opened = () => page.evaluate(() => (window as unknown as { nativePlayerOpened: number }).nativePlayerOpened)
+
+  const first = await presentedFrame(page)
+  expect((await presentedFrame(page)).time).toBeGreaterThan(first.time)
+  await expect(page.getByText('This screen hit a problem')).toHaveCount(0)
+  expect(await opened()).toBe(0)
+
+  await page.keyboard.press('f')
+  expect(await opened()).toBe(1)
+  await page.getByRole('button', { name: 'Fullscreen', exact: true }).tap()
+  expect(await opened()).toBe(2)
+  await context.close()
+})

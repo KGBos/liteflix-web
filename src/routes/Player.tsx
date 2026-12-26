@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import type Hls from 'hls.js'
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models'
+import { canFullscreen, enterPageFullscreen, toggleFullscreen } from '../lib/fullscreen'
 import { useApi } from '../lib/auth'
 import { errorText } from '../lib/api'
 import { useItem, useMediaSegments } from '../lib/queries'
@@ -1084,13 +1085,6 @@ export function Player() {
     [setBoostGain],
   )
 
-  // Enter-only, and the exact call the fullscreen button makes — automatic
-  // and manual routes into fullscreen should not differ.
-  const enterFullscreen = useCallback(
-    () => document.documentElement.requestFullscreen().catch(() => {}),
-    [],
-  )
-
   /*
     Turn the handset sideways so a 16:9 picture fills it. Fullscreen is a
     precondition of the rotation, so the hook takes care of both — and undoes
@@ -1100,7 +1094,7 @@ export function Player() {
     enabled: settings.rotateToLandscape,
     fullscreen,
     playing: !paused,
-    enterFullscreen,
+    enterFullscreen: enterPageFullscreen,
   })
 
   // The screen is allowed to sleep the moment playback stops, so a paused
@@ -1169,10 +1163,7 @@ export function Player() {
     syncPlay?.reportBuffering(waiting)
   }, [syncPlay, waiting])
 
-  const toggleFullscreen = useCallback(() => {
-    if (document.fullscreenElement) void document.exitFullscreen()
-    else void document.documentElement.requestFullscreen().catch(() => {})
-  }, [])
+  const onToggleFullscreen = useCallback(() => void toggleFullscreen(videoRef.current), [])
 
   const nudgeActivity = useCallback(() => {
     setControlsVisible(true)
@@ -1298,7 +1289,7 @@ export function Player() {
           setLevel(level - 0.1)
           break
         case 'f':
-          toggleFullscreen()
+          onToggleFullscreen()
           break
         case 'm':
           if (videoRef.current) videoRef.current.muted = !videoRef.current.muted
@@ -1368,7 +1359,7 @@ export function Player() {
     return () => window.removeEventListener('keydown', onKey)
     // `togglePip` and not `pip`: the hook returns a fresh object every render,
     // which would tear down and re-add this listener on every timeupdate.
-  }, [togglePlay, seekBy, toggleFullscreen, nudgeActivity, leavePlayer, plan, nextId, previousId, goToId, menu, togglePip, setLevel, level])
+  }, [togglePlay, seekBy, onToggleFullscreen, nudgeActivity, leavePlayer, plan, nextId, previousId, goToId, menu, togglePip, setLevel, level])
 
   /*
     Apply a subtitle chosen on the detail page. Which mechanism depends on the
@@ -2683,16 +2674,18 @@ export function Player() {
                 )}
               </div>
 
-              <IconButton
-                onClick={toggleFullscreen}
-                label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-              >
-                {fullscreen ? (
-                  <ExitFullscreenIcon className="size-7" />
-                ) : (
-                  <FullscreenIcon className="size-7" />
-                )}
-              </IconButton>
+              {canFullscreen() && (
+                <IconButton
+                  onClick={onToggleFullscreen}
+                  label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                >
+                  {fullscreen ? (
+                    <ExitFullscreenIcon className="size-7" />
+                  ) : (
+                    <FullscreenIcon className="size-7" />
+                  )}
+                </IconButton>
+              )}
             </div>
           </div>
 

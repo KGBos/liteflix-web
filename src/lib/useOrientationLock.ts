@@ -37,7 +37,7 @@ export function useOrientationLock({
   enabled: boolean
   fullscreen: boolean
   playing: boolean
-  /** The same call the fullscreen button makes, so both routes behave alike. */
+  /** Called without a tap, so it must do nothing where the page can't fill the screen. */
   enterFullscreen: () => Promise<void> | void
 }) {
   useEffect(() => {
