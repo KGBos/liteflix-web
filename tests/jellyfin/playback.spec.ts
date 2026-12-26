@@ -49,13 +49,14 @@ async function initialize(request: APIRequestContext, name: string, password: st
   await expect.poll(async () => {
     const data = await api('/Items?Recursive=true&IncludeItemTypes=Movie&UserId=' + User.Id, undefined, AccessToken)
     for (const movie of data.Items) movieIds.set(movie.Name, movie.Id)
+    const tasks = await api('/ScheduledTasks', undefined, AccessToken)
+    const scan = tasks.find((task: { Key: string }) => task.Key === 'RefreshLibrary')
+    // A movie is listed before the scan has read its length, and until then
+    // Jellyfin saves every position in it as 0.
+    if (scan?.State !== 'Idle') return 0
     // Jellyfin 12 scans on first start and can drop a scan asked for meanwhile, so ask again once idle.
-    if (movieIds.size === 0) {
-      const tasks = await api('/ScheduledTasks', undefined, AccessToken)
-      const scan = tasks.find((task: { Key: string }) => task.Key === 'RefreshLibrary')
-      if (scan?.State === 'Idle') await api('/ScheduledTasks/Running/' + scan.Id, {}, AccessToken)
-    }
-    return movieIds.size
+    if (movieIds.size === 0) await api('/ScheduledTasks/Running/' + scan.Id, {}, AccessToken)
+    return data.Items.filter((movie: { RunTimeTicks?: number }) => movie.RunTimeTicks).length
   }, { timeout: 60_000, intervals: [2_000] }).toBe(9)
 
   async function savedPosition(id: string) {
@@ -121,7 +122,11 @@ test('real Jellyfin signs in, browses, plays, resumes and transcodes in Chromium
     await page.goto('/')
     await page.getByLabel('Username').fill(username)
     await page.getByLabel('Password', { exact: true }).fill(password)
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    const [answer] = await Promise.all([
+      page.waitForResponse(response => /\/Users\/AuthenticateByName$/i.test(new URL(response.url()).pathname)),
+      page.getByRole('button', { name: 'Sign in', exact: true }).click(),
+    ])
+    expect(answer.status(), 'browser sign-in').toBe(200)
     await page.waitForFunction(() => Boolean(localStorage.getItem('liteflix.session')))
     return page
   }

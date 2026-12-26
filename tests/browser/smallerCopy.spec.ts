@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 const origin = 'http://127.0.0.1:4173'
 
@@ -157,11 +157,13 @@ test('does not call a title 4K-only when the search for a copy failed', async ({
   await expect(page.getByRole('alertdialog')).toContainText('could not check for a smaller copy')
 })
 
-test('keeps subtitles off through a copy switch', async ({ context, page }) => {
+const subtitle = (Index: number, Language: string, DisplayTitle: string) =>
+  ({ Type: 'Subtitle', Codec: 'webvtt', Index, Language, DisplayTitle, IsTextSubtitleStream: true })
+const english = subtitle(2, 'eng', 'English')
+
+/** Both copies play, until a lower quality is chosen for the 4K one. */
+async function mockSubtitles(context: BrowserContext, tracks: Record<string, object[]>) {
   await mockLibrary(context, true, { position: 0, playsAbove: 50_000_000 })
-  const english = {
-    Type: 'Subtitle', Codec: 'webvtt', Index: 2, Language: 'eng', DisplayTitle: 'English', IsTextSubtitleStream: true,
-  }
   await context.route(/\/PlaybackInfo/, async route => {
     const id = /Items\/(uhd|hd)/.exec(route.request().url())![1]
     const [width, height] = id === 'hd' ? [1920, 800] : [3840, 1600]
@@ -169,24 +171,46 @@ test('keeps subtitles off through a copy switch', async ({ context, page }) => {
     return route.fulfill({ json: { PlaySessionId: 'playback', MediaSources: [{
       Id: id, Container: 'webm', SupportsDirectPlay: plays, SupportsTranscoding: true,
       TranscodingUrl: '/Videos/uhd/stream.webm?TranscodeReasons=ContainerBitrateExceedsLimit',
-      MediaStreams: [video(width, height), english],
+      MediaStreams: [video(width, height), ...tracks[id]],
     }] } })
   })
   await context.route(url => url.pathname === '/jellyfin/Items', route => route.fulfill({ json: { Items: [{
-    ...film('hd', 1920, 800), MediaSources: [{ Id: 'hd', MediaStreams: [video(1920, 800), english] }],
+    ...film('hd', 1920, 800), MediaSources: [{ Id: 'hd', MediaStreams: [video(1920, 800), ...tracks.hd] }],
   }] } }))
-  const showing = () => page.locator('video').evaluate((v: HTMLVideoElement) =>
-    Array.from(v.textTracks).some(track => track.mode === 'showing'))
+}
 
-  await page.goto('/watch/uhd?subtitle=2')
-  await expect.poll(showing).toBe(true)
-  await page.keyboard.press('c')
-  await expect.poll(showing).toBe(false)
+const showing = (page: Page) => page.locator('video').evaluate((v: HTMLVideoElement) =>
+  Array.from(v.textTracks).some(track => track.mode === 'showing'))
 
+async function switchCopy(page: Page) {
   await page.mouse.move(200, 200)
   await page.getByRole('button', { name: 'Playback settings' }).click()
   await page.getByRole('button', { name: '1080p — 8 Mbps' }).click()
-  await expect(page).toHaveURL(/\/watch\/hd$/)
+  await expect(page).toHaveURL(/\/watch\/hd/)
   await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
-  expect(await showing()).toBe(false)
+}
+
+test('keeps subtitles off through a copy switch', async ({ context, page }) => {
+  await mockSubtitles(context, { uhd: [english], hd: [english] })
+  await page.goto('/watch/uhd?subtitle=2')
+  await expect.poll(() => showing(page)).toBe(true)
+  await page.keyboard.press('c')
+  await expect.poll(() => showing(page)).toBe(false)
+
+  await switchCopy(page)
+  expect(await showing(page)).toBe(false)
+})
+
+test('shows subtitles after a copy switch when only the new copy has them', async ({ context, page }) => {
+  await mockSubtitles(context, { uhd: [subtitle(2, 'fre', 'French')], hd: [english] })
+  await context.addInitScript(() => {
+    const settings = JSON.parse(localStorage.getItem('liteflix.settings') ?? '{}')
+    localStorage.setItem('liteflix.settings', JSON.stringify({ ...settings, subtitleLanguage: 'eng' }))
+  })
+  await page.goto('/watch/uhd')
+  await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
+  expect(await showing(page)).toBe(false)
+
+  await switchCopy(page)
+  await expect.poll(() => showing(page)).toBe(true)
 })

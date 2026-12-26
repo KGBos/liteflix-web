@@ -44,7 +44,8 @@ async function fixtureServer(context: BrowserContext, userId: string) {
     }
     if (!name.startsWith('/jellyfin/')) return route.continue()
     const path = name.slice('/jellyfin'.length)
-    requests.push(request.method() + ' ' + path + url.search)
+    // The clock is checked on a timer, whatever the page is doing.
+    if (path !== '/GetUtcTime') requests.push(request.method() + ' ' + path + url.search)
     if (path === '/UserViews') return route.fulfill({ json: { Items: [
       { Id: movie, Name: 'Movies', CollectionType: 'movies' },
       { Id: series, Name: 'TV', CollectionType: 'tvshows' },

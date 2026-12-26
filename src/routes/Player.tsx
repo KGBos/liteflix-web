@@ -439,17 +439,17 @@ export function Player() {
     if (!copy?.Id || !item?.Id || !resolvedPlan) return
     const from = resolvedPlan.mediaSource
     const to = copy.MediaSources?.[0]
-    // Once this file has had its subtitles chosen, none showing means Off, and
-    // neither the link nor the viewer's defaults may turn them back on.
-    const chosen = [seededSubRef.current, autoPickedRef.current].includes(from.Id ?? '')
+    // None showing is only the viewer's choice if they turned them off. This
+    // file may simply have had none to show, and the copy may.
     const showing = burnedSubIndex ?? textTrackIndex ?? undefined
-    if (chosen && showing == null) autoPickedRef.current = to?.Id ?? undefined
-    const subtitle = matchingTrack(
-      'Subtitle',
-      showing ?? (chosen ? undefined : numberParam('subtitle')),
-      from,
-      to,
-    )
+    const turnedOff =
+      showing == null &&
+      (subtitleShownRef.current === from.Id ||
+        recallSubtitleChoice(subtitleMemoryKey(item))?.kind === 'off')
+    if (turnedOff) autoPickedRef.current = to?.Id ?? undefined
+    const subtitle = turnedOff
+      ? undefined
+      : matchingTrack('Subtitle', showing ?? numberParam('subtitle'), from, to)
     // Mid-film the place is where the viewer is. On opening, it is wherever
     // they last got to in either copy.
     const seconds = watchedRef.current
@@ -1396,6 +1396,13 @@ export function Player() {
     the same film still gets a choice made for it.
   */
   const autoPickedRef = useRef<string | undefined>(undefined)
+  /** The file that last had subtitles on screen, so none now means turned off. */
+  const subtitleShownRef = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (plan && (burnedSubIndex ?? textTrackIndex) != null) {
+      subtitleShownRef.current = plan.mediaSource.Id ?? undefined
+    }
+  }, [plan, burnedSubIndex, textTrackIndex])
   useEffect(() => {
     if (!plan || requestedSub != null) return
     if (autoPickedRef.current === plan.mediaSource.Id) return

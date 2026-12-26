@@ -11,4 +11,4 @@ export function getTrustedJellyfinServer(config: LiteflixRuntimeConfig): string 
 export function normalizeTarget(value: unknown, keepPath?: boolean): string | null
 export function isJellyfinAdmin(args: { server?: string; token?: string }): Promise<boolean>
 export function handleConfigRequest(req: IncomingMessage, res: ServerResponse): Promise<boolean>
-export function proxyJellyseerr(req: IncomingMessage, res: ServerResponse): Promise<boolean>
+export function proxyJellyseerr(req: IncomingMessage, res: ServerResponse, timeoutMs?: number): Promise<boolean>
