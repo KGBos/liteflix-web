@@ -98,6 +98,15 @@ afterAll(async () => {
 })
 
 describe('public links', () => {
+  it('keeps the whole address and refuses unsafe ones', () => {
+    const invite = (value: string) => runtime.publicLinks({ LITEFLIX_INVITE_URL: value }).inviteUrl
+    expect(invite('https://join.example/register?flow=invite')).toBe('https://join.example/register?flow=invite')
+    expect(invite('https://join.example/#/register')).toBe('https://join.example/#/register')
+    expect(invite(' https://join.example ')).toBe('https://join.example')
+    expect(invite('https://user:secret@join.example/')).toBe('')
+    expect(invite('join.example/register')).toBe('')
+  })
+
   it('shows only configured http addresses, to anyone', async () => {
     process.env.LITEFLIX_INVITE_URL = 'https://join.example/join'
     process.env.LITEFLIX_CLASSIC_URL = 'javascript:alert(1)'

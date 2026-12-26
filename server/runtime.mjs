@@ -111,15 +111,26 @@ export async function isJellyfinAdmin({ server, token }) {
   }
 }
 
+/** A link to show people, kept whole. Only http(s), and never with a login in it. */
+function publicUrl(value) {
+  try {
+    const url = new URL(value?.trim())
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password) return ''
+    return url.pathname === '/' && !url.search && !url.hash ? url.origin : url.href
+  } catch {
+    return ''
+  }
+}
+
 /**
  * Addresses the sign-in page and Settings may show to anyone. Each is optional
  * and hides its part of the page when unset.
  */
 export function publicLinks(env = process.env) {
   return {
-    inviteUrl: normalizeTarget(env.LITEFLIX_INVITE_URL, true) ?? '',
-    appServerUrl: normalizeTarget(env.LITEFLIX_APP_SERVER_URL, true) ?? '',
-    classicUrl: normalizeTarget(env.LITEFLIX_CLASSIC_URL, true) ?? '',
+    inviteUrl: publicUrl(env.LITEFLIX_INVITE_URL),
+    appServerUrl: publicUrl(env.LITEFLIX_APP_SERVER_URL),
+    classicUrl: publicUrl(env.LITEFLIX_CLASSIC_URL),
   }
 }
 

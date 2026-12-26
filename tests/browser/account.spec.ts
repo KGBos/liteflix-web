@@ -24,8 +24,8 @@ test('configured links appear on sign-in and in Settings', async ({ page }) => {
   })
   await expect(page.getByRole('link', { name: 'I have an invite code' })).toHaveAttribute('href', 'https://join.example/join')
   await signIn(page)
-  await expect(page.getByText('media.example', { exact: true })).toBeVisible()
-  await expect(page.getByText('https://media.example', { exact: true })).toBeVisible()
+  // Once as the server in Account, once in the setup steps.
+  await expect(page.getByText('https://media.example', { exact: true })).toHaveCount(2)
   await expect(page.getByRole('link', { name: 'Open Jellyfin' })).toHaveAttribute('href', 'https://classic.example/web')
 })
 
@@ -43,7 +43,12 @@ test('changing a password checks the new one, reports a wrong current one, then 
   await signIn(page)
   const bodies: unknown[] = []
   await page.route('**/Users/Password*', route => {
-    bodies.push(route.request().postDataJSON())
+    const request = route.request()
+    expect(request.method()).toBe('POST')
+    // Jellyfin asks an administrator for the current password only when their own ID is named.
+    expect(new URL(request.url()).searchParams.get('userId')).toBe('viewer')
+    expect(request.headers().authorization).toContain('Token="fixture-token"')
+    bodies.push(request.postDataJSON())
     return route.fulfill({ status: bodies.length === 1 ? 403 : 204 })
   })
   await page.getByRole('button', { name: 'Change password' }).click()

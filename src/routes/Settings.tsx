@@ -134,7 +134,7 @@ export function Settings() {
             </li>
             <li>
               When it asks for a server, enter{' '}
-              <span className="select-all font-mono">{appServerUrl.replace(/^https:\/\//, '')}</span>.
+              <span className="select-all font-mono">{appServerUrl}</span>.
             </li>
             <li>Sign in with the username and password you use here.</li>
           </ol>
