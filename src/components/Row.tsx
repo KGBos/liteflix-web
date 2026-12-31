@@ -12,6 +12,7 @@ interface Props {
   error?: unknown
   onRetry?: () => void
   shape?: CardShape
+  eagerImages?: number
   showProgress?: boolean
   /** Given, every card in this row gets a dismiss control. */
   onRemove?: (item: BaseItemDto) => void
@@ -28,6 +29,7 @@ export function Row({
   error,
   onRetry,
   shape = 'poster',
+  eagerImages = 0,
   showProgress,
   onRemove,
 }: Props) {
@@ -83,11 +85,12 @@ export function Row({
         >
           {isLoading
             ? Array.from({ length: 8 }, (_, i) => <CardSkeleton key={i} shape={shape} />)
-            : list.map((item) => (
+            : list.map((item, index) => (
                 <MediaCard
                   key={item.Id}
                   item={item}
                   shape={shape}
+                  eagerImage={index < eagerImages}
                   showProgress={showProgress}
                   onRemove={onRemove && (() => onRemove(item))}
                 />

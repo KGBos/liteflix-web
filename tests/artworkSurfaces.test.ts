@@ -29,15 +29,15 @@ describe('a portrait card identifies the title, not the moment', () => {
 
   it('draws the portrait shape from the cover, never the episode still', () => {
     // The ?? fallback may name anything; the first choice may not be posterUrl.
-    expect(card).toMatch(/api\.coverUrl\(item, 400\)/)
-    expect(card).not.toMatch(/:\s*\(api\.posterUrl\(item, 400\)/)
+    expect(card).toMatch(/api\.coverUrl\(item, 240\)/)
+    expect(card).not.toMatch(/:\s*\(api\.posterUrl\(item,/)
   })
 
   it('leaves the landscape shape on backdropUrl', () => {
     // Continue Watching is about where you are, and backdropUrl already
     // inherits the series Thumb — swapping it for a poster would put a 2:3
     // image in a 16:9 frame.
-    expect(card).toMatch(/isLandscape\s*\n?\s*\?\s*\(api\.backdropUrl\(item, 640\)/)
+    expect(card).toMatch(/isLandscape\s*\n?\s*\?\s*\(api\.backdropUrl\(item, 368\)/)
   })
 
   it('opens an episode card on the series, which is what its art now shows', () => {

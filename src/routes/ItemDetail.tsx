@@ -141,7 +141,10 @@ export function ItemDetail() {
     )
   }
 
-  const backdrop = api.heroBackdropUrl(item, 1920)
+  // The tall mobile header crops the sides of the backdrop, so allow a
+  // wider source than the viewport on narrow screens.
+  const backdropWidth = typeof window === 'undefined' ? 1280 : Math.max(640, window.innerWidth)
+  const backdrop = api.heroBackdropUrl(item, backdropWidth)
   const logo = api.logoUrl(item, 640)
   const isFav = Boolean(item.UserData?.IsFavorite)
   const isWatched = Boolean(item.UserData?.Played)

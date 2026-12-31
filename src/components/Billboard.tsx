@@ -95,7 +95,7 @@ export function Billboard({ items }: { items: BaseItemDto[] }) {
             key={candidate.Id}
             src={src}
             alt=""
-            fetchPriority={i === index ? 'high' : 'auto'}
+            fetchPriority={i === index ? 'high' : 'low'}
             decoding="async"
             onLoad={settle}
             onError={settle}
@@ -105,7 +105,7 @@ export function Billboard({ items }: { items: BaseItemDto[] }) {
             }`}
             style={{
               // Blurred preview underneath, so the hero is never a black void
-              // while a 1920px backdrop crosses a phone connection.
+              // while the backdrop crosses a phone connection.
               ...blurhashBackground(candidate, src),
               opacity: i === index ? 1 : 0,
             }}

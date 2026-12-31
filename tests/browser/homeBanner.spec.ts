@@ -25,7 +25,7 @@ test('the banner keeps its first title while the page loads, and fetches one pic
   await context.route('**/jellyfin/**', async route => {
     const url = new URL(route.request().url())
     if (/\/Images\/Backdrop$/.test(url.pathname)) {
-      // Rows ask for the same art at 640; at this screen width only the banner asks for 480.
+      // At this screen width the banner asks for 480 and the cards ask for 384.
       if (url.searchParams.get('fillWidth') === '480') pictures.add(url.pathname)
       await heldPicture
       return route.fulfill({ contentType: 'image/png', body: pixel })
@@ -51,7 +51,9 @@ test('the banner keeps its first title while the page loads, and fetches one pic
   const first = await heading.textContent()
 
   release()
-  await expect(page.getByRole('heading', { name: 'Continue Watching' })).toBeVisible()
+  const resumeRow = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Continue Watching' }) })
+  await expect(resumeRow.locator('img[loading="eager"][src*="fillWidth=384"]')).toHaveCount(3)
+  await expect(resumeRow.locator('img[loading="lazy"]')).toHaveCount(5)
   await expect(page.locator('header button[aria-label^="Show "]')).toHaveCount(5)
   await expect(heading).toHaveText(first!)
   expect(pictures.size).toBe(1)

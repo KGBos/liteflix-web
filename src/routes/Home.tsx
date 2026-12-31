@@ -243,6 +243,7 @@ export function Home({ welcome, dismissWelcome }: { welcome: boolean; dismissWel
           error={resume.error}
           onRetry={() => void resume.refetch()}
           shape="landscape"
+          eagerImages={3}
           showProgress
           onRemove={(item) => {
             if (item.Id) removeFromResume.mutate(item.Id)
@@ -255,6 +256,7 @@ export function Home({ welcome, dismissWelcome }: { welcome: boolean; dismissWel
           error={nextUp.error}
           onRetry={() => void nextUp.refetch()}
           shape="landscape"
+          eagerImages={!resume.isLoading && !resume.data?.length ? 3 : 0}
         />
         <ForYou trending={trending} recent={recentlyAdded} played={watchedAgain} favorites={favorites} />
         <AiringThisWeek />

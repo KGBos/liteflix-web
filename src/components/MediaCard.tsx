@@ -22,6 +22,7 @@ export type CardShape = 'poster' | 'landscape'
 interface Props {
   item: BaseItemDto
   shape?: CardShape
+  eagerImage?: boolean
   /** Landscape cards on the Continue Watching row show a progress bar. */
   showProgress?: boolean
   /** Given, the card gets a dismiss control. */
@@ -57,6 +58,7 @@ interface Props {
 export const MediaCard = memo(function MediaCard({
   item,
   shape = 'poster',
+  eagerImage = false,
   showProgress = false,
   onRemove,
   removeLabel = 'Continue Watching',
@@ -80,9 +82,12 @@ export const MediaCard = memo(function MediaCard({
     Landscape keeps `backdropUrl`, which inherits the series Thumb already,
     and whose whole job in Continue Watching is to show where you are.
   */
+  // Allow for the hover scale and for posters in the wider library grid.
+  // JellyfinApi applies the display pixel ratio to these CSS-pixel widths.
+  // A backdrop cropped into a portrait needs a wider source.
   const img = isLandscape
-    ? (api.backdropUrl(item, 640) ?? api.posterUrl(item, 400))
-    : (api.coverUrl(item, 400) ?? api.backdropUrl(item, 640))
+    ? (api.backdropUrl(item, 368) ?? api.posterUrl(item, 368))
+    : (api.coverUrl(item, 240) ?? api.backdropUrl(item, 640))
 
   const progress = playedFraction(item)
   /** The resume overlay and the "1h 12m left" block, which own the bottom edge. */
@@ -153,7 +158,7 @@ export const MediaCard = memo(function MediaCard({
             <img
               src={img}
               alt=""
-              loading="lazy"
+              loading={eagerImage ? 'eager' : 'lazy'}
               decoding="async"
               draggable={false}
               style={blurhashBackground(item, img)}
